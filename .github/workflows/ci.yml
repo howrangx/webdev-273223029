@@ -21,6 +21,8 @@ jobs:
 
       - name: Node tests
         if: hashFiles('package.json') != ''
+        env:
+          TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
           npm test
@@ -79,6 +81,8 @@ jobs:
 
       - name: Node coverage
         if: hashFiles('package.json') != ''
+        env:
+          TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
           # Your own script wins, if you have one: a project on Vitest or Jest is not wrong.
