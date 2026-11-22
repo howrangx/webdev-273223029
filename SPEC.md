@@ -1,4 +1,4 @@
-# <Project name>
+# Study Groups
 
 <!-- Exercise 2. Write the non-goals first. Every acceptance criterion must be checkable in under a minute.
      Keep these headings exactly as they are: the self-checks look for them by name.
@@ -6,27 +6,51 @@
 
 ## Project option
 <!-- One line: lab booking, study groups, club events, or the own project the lecturer approved. -->
+Study groups.
 
 ## Goals
+- A student signs in with e-mail and password or with Google, and both ways end in the same account.
+- A student browses the groups of a course, joins an open group at once, or asks to join a private group and becomes a member when the owner approves.
+- A group owner schedules sessions with a date, time and place, and every member sees the upcoming sessions of all their groups on one page.
+- After a session, the owner pastes the notes and members see a two-line summary and three tags; the notes are saved even when the model is unavailable.
+- An agent can use the app through the project's MCP server, acting as one ordinary user under the same rules as the web app.
 
 ## Non-goals
+- No chat or comments: members talk in the messenger they already use, and the app holds only the schedule and the notes.
+- No email or push notifications: members see upcoming sessions on their page when they open the app.
+- No invitations: a student finds a group by browsing its course; an owner never invites a specific person.
+- No file uploads: session notes are pasted as plain text, and nothing is stored as a file.
+- No calendar sync or export: sessions are shown only inside the app, with no Google Calendar or .ics files.
+- No mobile app: one web UI that also works on a phone screen, 380 pixels wide.
 
 ## Constraints
+- Node 22 with Express, CommonJS modules, so the HTTP routes and the MCP server require the same service functions.
+- PostgreSQL, hosted on Neon; every schema change is a numbered migration in `migrations/`.
+- Plain HTML, CSS and JavaScript in the UI, served by Express, with no build step; colours, spacing, type and radius are CSS custom properties.
+- Three layers: `src/routes/`, `src/services/`, `src/data/`. SQL only in `src/data/`; rules and ownership checks only in `src/services/`.
+- Passwords are stored only as a bcrypt hash; the session lives in an httpOnly cookie.
+- Secrets come only from environment variables; `.env.example` holds names and placeholders, never real values.
+- Tests use the built-in `node:test`; coverage is 100% for `src/services/` and at least 80% overall.
+- Deployed on Render's free plan, with the database on Neon's free plan.
 
 ## The model feature
 <!-- Which model, which modality, and what it does for a user.
      Name three things or the check fails: the input it receives, the output it produces,
      and what happens when the model is slow, rate-limited or wrong. -->
-- Model:
-- Input:
-- Output:
-- When it fails:
+- Model: Gemini Flash through the Gemini API, text only; the model name comes from `MODEL_NAME` (default `gemini-2.5-flash`).
+- Why: notes are plain text, the free tier is enough for a course project, and the output (two lines and three tags from a fixed list) is easy to validate and to fake in tests.
+- Input: the notes text the owner pastes for one session, and nothing else: no names, e-mail addresses or user ids.
+- Output: a summary of at most two lines and exactly three tags from the fixed list exam-prep, homework, theory, practice, project; anything else is rejected and treated as a failure.
+- Call site: `src/services/summary.js`, which receives the client as a parameter; the Gemini client lives only in `src/clients/gemini.js`.
+- When it fails: a missing key, a 10-second timeout, a 429 rate limit or an invalid answer all save the notes without a summary, and the session shows "Summary unavailable" while the rest of the page keeps working.
+- Data that leaves the app: only the pasted notes text goes to Google; the owner is told this next to the notes field, and prompts and answers are never logged.
 
 ## Auth
 <!-- Local sign-in plus at least one provider. Say how an account signing in both ways stays one account. -->
-- Local:
-- Provider:
-- Linking:
+- Local: e-mail and password; the password is stored only as a bcrypt hash, and a wrong e-mail or password gets one message that does not say which was wrong.
+- Provider: Sign in with Google, the authorization-code flow on the server, with a `state` value checked on the callback.
+- Linking: a returning Google user is matched on Google's account id; a first Google sign-in links to an existing account with the same e-mail only when Google marks that address as verified, and an unverified address is never linked.
+- Session: a random session id in an httpOnly, Secure, SameSite=Lax cookie, the same for both ways of signing in.
 
 ## MCP tools
 <!-- At least three tools your own MCP server exposes over this project's data.
@@ -34,10 +58,17 @@
      A description shorter than 20 characters is not a description. -->
 | Tool | What it does | Who may call it |
 | --- | --- | --- |
-|  |  |  |
+| `my_groups` | Lists the groups the token's user belongs to, with each group's course and whether they are the owner | the token's user |
+| `upcoming_sessions` | Lists future sessions from the groups where the token's user is an approved member, ordered by date | the token's user |
+| `join_group` | Joins an open group at once, or sends a join request to a private group, with the same rules and messages as the Join button | the token's user |
+| `schedule_session` | Adds a session with a date, time and place to a group; refused with the API's message unless the token's user owns the group | the group's owner |
+| `summarise_notes` | Saves pasted notes for a session and returns the two-line summary and three tags, or the notes alone when the model fails | the group's owner |
+
+Every tool calls the same function in `src/services/` as the matching HTTP route. The Exercise 1 tools `find_lecture` and `search_lectures` stay on the server.
 
 ## UI
 <!-- Stack, and the three or more screens. The graded checklist lives in docs/UI.md. -->
+Plain HTML, CSS and JavaScript served by Express, with design tokens as CSS custom properties. Four screens: sign in; the groups list, filtered by course, with Join on each group; one group, where members see its sessions and the owner edits the group, approves requests, schedules sessions and pastes notes; and my upcoming sessions across all my groups. The graded checklist is in `docs/UI.md`.
 
 ## Architecture
 <!-- Exercise 3. One request traced through every layer, naming the file for each one,
@@ -47,9 +78,24 @@
 <!-- Every criterion carries an id. A test proves it by naming that id in its title, for example
      test('AC-3 a booking that overlaps another is refused with 409', ...).
      Say who acts, what they see, and what must be true in the database. -->
-- [AC-1] <example> A member who signs up for an event with no free places sees "This event is full", and no new row appears in `registrations`.
+- [AC-1] A visitor who signs up with an e-mail and password can sign out and sign in again with the same password, and the `users` row holds a bcrypt hash, never the password itself.
+- [AC-2] Signing in with Google using a verified address that already has a password account opens that same account, and no second row appears in `users`.
+- [AC-3] A student who presses Join on an open group sees "You joined this group", and one `memberships` row with status `approved` appears.
+- [AC-4] A student who presses Join on a private group sees "Request sent", one `memberships` row with status `pending` appears, and the group's sessions stay hidden from them.
+- [AC-5] The owner who approves a pending request changes that row to `approved`, and any other user who tries to approve it gets 403 with the row unchanged.
+- [AC-6] A student who presses Join on a group they already belong to, or already asked to join, gets 409 and still has exactly one `memberships` row for that group.
+- [AC-7] A member who is not the owner gets 403 when editing or deleting the group or one of its sessions, and the rows are unchanged.
+- [AC-8] The upcoming sessions page shows only sessions dated in the future, only from groups where the student's membership is `approved`, ordered by date.
+- [AC-9] After the owner pastes notes, the session shows a summary of at most two lines and exactly three tags, each one of exam-prep, homework, theory, practice or project.
+- [AC-10] With no model key set, or when the model times out, the pasted notes are saved and shown without a summary, with a note saying the summary is unavailable.
+- [AC-11] The MCP tool `join_group` on a private group creates a `pending` row exactly as the Join button does, and refuses a second request with the same message the API returns.
+- [AC-12] A member who leaves a group no longer sees its sessions on the upcoming sessions page, and their `memberships` row is gone.
 
-### Slice 1: sign-in and <list screen>
+### Slice 1: sign-in and the groups list
+- [AC-13] A visitor who opens `/groups` without signing in lands on `/login`, and `GET /api/groups` without a session answers 401.
+- [AC-14] After signing in with a seeded account, `/groups` shows the seeded groups, each with its name, course and number of approved members.
+- [AC-15] Deleting one group row in the database and reloading `/groups` removes that group from the screen.
+- [AC-16] Signing in with a wrong password shows "Wrong e-mail or password", and no session cookie is set.
 
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
