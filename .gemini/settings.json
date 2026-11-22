@@ -3,7 +3,7 @@
     "fileName": ["AGENTS.md"]
   },
   "mcpServers": {
-    "my-project": {
+    "fip-project": {
       "command": "node",
       "args": ["mcp-server/server.js"],
       "env": { "MCP_TOKEN": "$MCP_TOKEN" }
