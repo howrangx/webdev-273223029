@@ -7,7 +7,10 @@
     "doc": "docs"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "test": "node --env-file-if-exists=.env --test \"test/**/*.test.js\"",
+    "coverage": "node --env-file-if-exists=.env --test --experimental-test-coverage --test-coverage-include=\"src/services/**\" --test-coverage-exclude=\"test/**\" --test-coverage-exclude=\"scripts/**\" --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 \"test/**/*.test.js\" && node --env-file-if-exists=.env --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-exclude=\"test/**\" --test-coverage-exclude=\"scripts/**\" --test-coverage-lines=80 \"test/**/*.test.js\"",
+    "seed": "node --env-file-if-exists=.env scripts/seed.js",
     "mcp": "node mcp-server/server.js"
   },
   "repository": {
@@ -20,5 +23,13 @@
   "bugs": {
     "url": "https://github.com/howrangx/webdev-273223029/issues"
   },
-  "homepage": "https://github.com/howrangx/webdev-273223029#readme"
+  "homepage": "https://github.com/howrangx/webdev-273223029#readme",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "express": "^5.3.0",
+    "pg": "^8.23.1"
+  },
+  "engines": {
+    "node": ">=22.9"
+  }
 }

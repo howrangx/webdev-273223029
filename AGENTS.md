@@ -11,6 +11,7 @@ See `SPEC.md` for goals, non-goals and acceptance criteria.
 - Run: `npm start` (serves http://localhost:3000 and runs pending migrations at boot)
 - Test: `npm test`
 - Coverage: `npm run coverage`
+- Tests and coverage need `TEST_DATABASE_URL` locally too, set as a Codespaces secret: without it the database tests are skipped and the 80% overall gate fails. In CI (`CI` set) a missing URL fails the tests instead of skipping them.
 - MCP server: `npm run --silent mcp` (acts as the user whose session id is in `MCP_TOKEN`)
 
 ## Conventions
