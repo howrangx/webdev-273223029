@@ -83,7 +83,7 @@ function handle(msg) {
       jsonrpc: '2.0',
       id: msg.id,
       result: {
-        protocolVersion: msg.params.protocolVersion,
+        protocolVersion: msg.params?.protocolVersion || '2025-11-25',
         capabilities: { tools: {} },
         serverInfo: { name: 'lectures', version: '0.1.0' },
       },
@@ -100,8 +100,12 @@ function handle(msg) {
   }
 
   if (msg.method === 'tools/call') {
-    const name = msg.params.name;
-    const args = msg.params.arguments || {};
+    const name = msg.params?.name;
+    const args = msg.params?.arguments || {};
+
+    if (typeof name !== 'string') {
+      return errorReply(msg.id, -32602, 'Invalid params: tools/call requires params.name');
+    }
 
     if (name === 'find_lecture') return findLecture(msg.id, args);
     if (name === 'search_lectures') return searchLectures(msg.id, args);
@@ -131,6 +135,14 @@ lines.on('line', (line) => {
     return;
   }
 
-  const reply = handle(msg);
+    let reply;
+  try {
+    reply = handle(msg);
+  } catch (error) {
+    // Details stay on stderr for the developer; the client only learns that it failed.
+    console.error(error);
+    reply = msg?.id === undefined ? null : errorReply(msg.id, -32603, 'Internal error');
+  }
+
   if (reply) send(reply);
 });
