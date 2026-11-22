@@ -6,5 +6,8 @@ One row per agent session. In Gemini CLI, type `/stats` before you quit and copy
 |---|---|---|---|---|---|
 | 2026-10-20 | Gemini CLI (gemini-3-flash-preview) | 39 563 | 117 | | $0.020 |
 | 2026-10-20 | Gemini CLI (gemini-3-flash-preview) | 25 116 | 46 | | $0.013 |
+| 2026-11-22 | Claude Code (claude-opus-5-5, claude-haiku-5-5) | 2 280 800 | 29 524 | | $1.65 |
 
 Prices: Google Gemini API standard list price for Gemini 3 Flash Preview, $0.50 per million input tokens and $3.00 per million output tokens (https://ai.google.dev/gemini-api/docs/pricing, checked 2026-10-20). Token counts are the totals from `/stats`, including the small gemini-3.5-flash-lite utility calls, all priced at the Gemini 3 Flash rate, and cached input is counted at the full input price, so the costs are a slight upper estimate.
+
+Claude Code rows: the cost is Claude Code's own estimate at Anthropic's list price, which charges cache reads at the reduced cache rate; input tokens include cache reads and writes. Token counts are rounded, as Claude Code shows them.
