@@ -105,3 +105,7 @@ Plain HTML, CSS and JavaScript served by Express, with design tokens as CSS cust
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
+- Layer 1 (migration, runner, test database helper): built as planned and tested by test/migrate.test.js.
+- The first plan stored the course as a text field on the group and named the table `groups`; I rejected it and the schema now has a `courses` table and `study_groups` with `owner_id` from the start.
+- The first plan shared one test schema between test files; I changed it to one random schema per test file so tests can run in parallel.
+- No acceptance criterion is reached yet; AC-13 to AC-16 come with the rest of slice 1.
