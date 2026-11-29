@@ -1,0 +1,83 @@
+const { describe, test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { createTestDb, skipDb } = require('./helpers/testDb');
+const { startApp, request, sessionCookieFrom } = require('./helpers/http');
+
+const PUBLIC_DIR = path.join(__dirname, '..', 'public');
+
+// Asserts a page has lang, a real title, and a label for every input.
+function assertPageBasics(html, title) {
+  assert.match(html, /<html lang="en">/);
+  assert.match(html, new RegExp(`<title>${title}</title>`));
+  const inputs = [...html.matchAll(/<input[^>]*\sid="([^"]+)"/g)].map((match) => match[1]);
+  for (const id of inputs) {
+    assert.match(html, new RegExp(`<label for="${id}">`), `input #${id} has a label`);
+  }
+  assert.equal((html.match(/<input/g) || []).length, inputs.length, 'every input has an id');
+}
+
+describe('pages over HTTP', { skip: skipDb }, () => {
+  let db;
+  let app;
+
+  before(async () => {
+    db = await createTestDb();
+    app = await startApp({ pool: db.pool, publicBaseUrl: 'http://localhost:3000' });
+  });
+
+  after(async () => {
+    if (app) await app.close();
+    if (db) await db.drop();
+  });
+
+  test('GET /login serves the sign-in page with labelled inputs, lang and title', async () => {
+    const res = await request(app.base, '/login');
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type'), /text\/html/);
+    const html = await res.text();
+    assertPageBasics(html, 'Sign in · Study Groups');
+    assert.match(html, /id="signin-form"/);
+    assert.match(html, /id="signup-form"/);
+  });
+
+  test('GET /groups with a session serves the groups page with its four states', async () => {
+    const signup = await request(app.base, '/api/auth/signup', {
+      method: 'POST',
+      body: { email: 'viewer@example.invalid', password: 'correct horse battery' },
+    });
+    const res = await request(app.base, '/groups', { cookie: sessionCookieFrom(signup) });
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assertPageBasics(html, 'Study groups · Study Groups');
+    for (const id of ['loading', 'empty', 'error', 'groups']) {
+      assert.match(html, new RegExp(`id="${id}"`));
+    }
+  });
+
+  test('the stylesheets and scripts are served from /css and /js', async () => {
+    for (const pathname of ['/css/tokens.css', '/css/app.css', '/js/api.js', '/js/login.js', '/js/groups.js']) {
+      assert.equal((await request(app.base, pathname)).status, 200, pathname);
+    }
+  });
+});
+
+describe('stylesheets', () => {
+  test('app.css takes every colour and size from tokens: no hex, rgb or px values outside media queries', () => {
+    const css = fs.readFileSync(path.join(PUBLIC_DIR, 'css', 'app.css'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/@media[^{]*\{/g, '{');
+    assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i);
+    assert.doesNotMatch(css, /rgba?\(/i);
+    // The visually-hidden pattern needs its 1px box.
+    assert.doesNotMatch(css.replace(/\b1px\b/g, ''), /\d+(\.\d+)?(px|rem|em)\b/);
+  });
+
+  test('tokens.css defines colour, spacing, type and radius custom properties', () => {
+    const css = fs.readFileSync(path.join(PUBLIC_DIR, 'css', 'tokens.css'), 'utf8');
+    for (const prefix of ['--color-', '--space-', '--text-', '--radius-']) {
+      assert.ok(css.includes(prefix), prefix);
+    }
+  });
+});
