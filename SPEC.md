@@ -101,7 +101,11 @@ Plain HTML, CSS and JavaScript served by Express, with design tokens as CSS cust
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
 | --- | --- |
-| AC-1 |  |
+| AC-1 | `test/http.auth.test.js`: AC-1 a visitor signs up, signs out and signs in again with the same password; users holds a bcrypt hash. `test/services.auth.test.js`: AC-1 signUp stores a cost-12 bcrypt hash, never the password, and the same password signs in again |
+| AC-13 | `test/http.groups.test.js`: AC-13 /groups without a session redirects to /login and GET /api/groups answers 401 |
+| AC-14 | `test/seed.test.js`: AC-14 after signing in with a seeded account, /groups shows the seeded groups with name, course and approved member count |
+| AC-15 | `test/http.groups.test.js`: AC-15 deleting a group row removes that group from the groups list on the next load |
+| AC-16 | `test/http.auth.test.js`: AC-16 a wrong password shows "Wrong e-mail or password" and sets no cookie. `test/services.auth.test.js`: AC-16 a wrong password and an unknown e-mail get the same "Wrong e-mail or password" and start no session |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
