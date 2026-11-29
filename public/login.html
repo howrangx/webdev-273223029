@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Study Groups</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/api.js" defer></script>
+  <script src="/js/login.js" defer></script>
+</head>
+<body>
+  <main class="auth">
+    <div class="page-head">
+      <h1>Study Groups</h1>
+      <p class="lead">Find a study group for your course and see when it meets.</p>
+    </div>
+
+    <div class="auth-card">
+      <div class="switch" role="group" aria-label="Choose sign in or create an account">
+        <button type="button" class="button" id="show-signin" aria-pressed="true" aria-controls="signin-form">Sign in</button>
+        <button type="button" class="button" id="show-signup" aria-pressed="false" aria-controls="signup-form">Create account</button>
+      </div>
+
+      <p class="message message-error" id="auth-error" role="alert"></p>
+      <p class="message message-success" id="auth-success" role="status"></p>
+
+      <form class="form" id="signin-form" aria-labelledby="show-signin">
+        <p class="hint">Sign in with the e-mail and password of your account.</p>
+        <div class="field">
+          <label for="signin-email">E-mail</label>
+          <input id="signin-email" name="email" type="email" autocomplete="email" required>
+        </div>
+        <div class="field">
+          <label for="signin-password">Password</label>
+          <input id="signin-password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="button button-block" data-busy-label="Signing in…">Sign in</button>
+      </form>
+
+      <form class="form" id="signup-form" aria-labelledby="show-signup" hidden>
+        <p class="hint">New here? Create an account with your e-mail address.</p>
+        <div class="field">
+          <label for="signup-email">E-mail</label>
+          <input id="signup-email" name="email" type="email" autocomplete="email" required>
+        </div>
+        <div class="field">
+          <label for="signup-password">Password</label>
+          <input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="signup-password-hint">
+          <p class="hint" id="signup-password-hint">At least 8 characters.</p>
+        </div>
+        <button type="submit" class="button button-block" data-busy-label="Creating account…">Create account</button>
+      </form>
+    </div>
+  </main>
+</body>
+</html>

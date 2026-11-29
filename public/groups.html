@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Study groups · Study Groups</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/api.js" defer></script>
+  <script src="/js/groups.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand">Study Groups</span>
+    <div class="topbar-user">
+      <span class="topbar-email" id="user-email"></span>
+      <button type="button" class="button button-quiet" id="sign-out" data-busy-label="Signing out…">Sign out</button>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="page-head">
+      <h1>Study groups</h1>
+      <p class="lead">Every study group, with its course and how many members it has.</p>
+      <p class="message message-error" id="signout-error" role="alert"></p>
+    </div>
+
+    <p class="visually-hidden" id="list-status" role="status"></p>
+
+    <ul class="group-list" id="loading" aria-hidden="true">
+      <li class="card skeleton"><div class="skeleton-line wide"></div><div class="skeleton-line narrow"></div></li>
+      <li class="card skeleton"><div class="skeleton-line wide"></div><div class="skeleton-line narrow"></div></li>
+      <li class="card skeleton"><div class="skeleton-line wide"></div><div class="skeleton-line narrow"></div></li>
+    </ul>
+
+    <div class="state" id="empty" hidden>
+      <h2>No study groups yet</h2>
+      <p>Groups show up here as soon as someone creates one for a course. Check back soon.</p>
+    </div>
+
+    <div class="state message-error" id="error" role="alert" hidden>
+      <h2>The groups could not be loaded</h2>
+      <p id="error-text"></p>
+      <button type="button" class="button" id="retry">Try again</button>
+    </div>
+
+    <ul class="group-list" id="groups" aria-label="Study groups" hidden></ul>
+  </main>
+</body>
+</html>

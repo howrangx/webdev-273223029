@@ -1,0 +1,75 @@
+/* Design tokens: every colour, space, type size and radius the UI uses. */
+:root {
+  color-scheme: light dark;
+
+  /* Colour. Text pairs reach at least 4.5:1 on their background. */
+  --color-bg: #f6f6f3;
+  --color-surface: #ffffff;
+  --color-text: #1c1d21;
+  --color-muted: #555a64;
+  --color-border: #d4d6db;
+  --color-primary: #2b44b8;
+  --color-primary-hover: #22379a;
+  --color-on-primary: #ffffff;
+  --color-danger: #a8231b;
+  --color-danger-bg: #fdecea;
+  --color-success: #1d6537;
+  --color-success-bg: #e5f3e9;
+  --color-badge-bg: #eceef4;
+  --color-skeleton: #e6e7ea;
+  --color-focus: #2b44b8;
+
+  /* Spacing scale. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Type scale. */
+  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.75rem;
+  --leading: 1.5;
+  --leading-tight: 1.25;
+  --weight-normal: 400;
+  --weight-bold: 650;
+
+  /* Radius, borders, sizes. */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-pill: 999px;
+  --border-width: 1px;
+  --focus-width: 3px;
+  --tap: 44px;
+  --content-max: 72rem;
+  --form-max: 26rem;
+  --card-min-height: 8rem;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+}
+
+/* Dark mode changes only the colour tokens. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #14161b;
+    --color-surface: #1e2128;
+    --color-text: #eceef2;
+    --color-muted: #a9afbb;
+    --color-border: #3a3f4a;
+    --color-primary: #8fa4ff;
+    --color-primary-hover: #aebdff;
+    --color-on-primary: #10131a;
+    --color-danger: #ff9a90;
+    --color-danger-bg: #3a1d1b;
+    --color-success: #8bd9a5;
+    --color-success-bg: #16301f;
+    --color-badge-bg: #2b2f38;
+    --color-skeleton: #2b2f38;
+    --color-focus: #aebdff;
+    --shadow: none;
+  }
+}
