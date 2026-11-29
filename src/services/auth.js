@@ -25,6 +25,11 @@ function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
+// Returns the cost-12 bcrypt hash of a password.
+function hashPassword(password) {
+  return bcrypt.hash(password, BCRYPT_COST);
+}
+
 // Starts a session for a user; returns the user, the session id for the cookie, and its expiry.
 async function startSession(pool, user) {
   const token = crypto.randomBytes(32).toString('base64url');
@@ -45,7 +50,7 @@ async function signUp(pool, { email, password } = {}) {
   if (Buffer.byteLength(password) > MAX_PASSWORD_BYTES) {
     throw new AppError(400, `Choose a password of at most ${MAX_PASSWORD_BYTES} bytes.`);
   }
-  const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
+  const passwordHash = await hashPassword(password);
   const user = await users.insertUser(pool, { email: address, passwordHash });
   if (!user) {
     throw new AppError(409, 'An account with this e-mail already exists.');
@@ -83,4 +88,4 @@ async function userForToken(pool, token) {
   return authSessions.findUserBySessionHash(pool, hashToken(token));
 }
 
-module.exports = { signUp, signIn, signOut, userForToken, hashToken, SESSION_DAYS, WRONG_CREDENTIALS };
+module.exports = { signUp, signIn, signOut, userForToken, hashPassword, hashToken, SESSION_DAYS, WRONG_CREDENTIALS };
