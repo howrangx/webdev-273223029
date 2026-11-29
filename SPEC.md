@@ -112,4 +112,7 @@ Plain HTML, CSS and JavaScript served by Express, with design tokens as CSS cust
 - Layer 1 (migration, runner, test database helper): built as planned and tested by test/migrate.test.js.
 - The first plan stored the course as a text field on the group and named the table `groups`; I rejected it and the schema now has a `courses` table and `study_groups` with `owner_id` from the start.
 - The first plan shared one test schema between test files; I changed it to one random schema per test file so tests can run in parallel.
-- No acceptance criterion is reached yet; AC-13 to AC-16 come with the rest of slice 1.
+- Slice 1 (AC-1, AC-13 to AC-16): all five pass and are traced in the table above.
+- I changed the plan before approving it: the pages are served only through the /login and /groups routes, so /groups.html cannot skip the sign-in redirect.
+- The agent added things the spec did not ask for and I kept them: a dummy bcrypt compare for unknown e-mails so the reply time does not reveal which e-mails exist, a 72-byte password limit, and a 400 for a malformed JSON body.
+- Two layer commits left files out, so CI fails on those commits; later commits added them.

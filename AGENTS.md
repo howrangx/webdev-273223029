@@ -13,6 +13,7 @@ See `SPEC.md` for goals, non-goals and acceptance criteria.
 - Coverage: `npm run coverage`
 - Tests and coverage need `TEST_DATABASE_URL` locally too, set as a Codespaces secret: without it the database tests are skipped and the 80% overall gate fails. In CI (`CI` set) a missing URL fails the tests instead of skipping them.
 - MCP server: `npm run --silent mcp` (acts as the user whose session id is in `MCP_TOKEN`)
+- `TEST_DATABASE_URL` must be Neon's unpooled endpoint (no `-pooler` in the host): test schemas are set with a connection option that the pooler rejects.
 
 ## Conventions
 - Node 22, Express, CommonJS (`require`), PostgreSQL through `DATABASE_URL`.
