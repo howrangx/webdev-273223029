@@ -4,6 +4,9 @@ const { createTestDb, skipDb } = require('./helpers/testDb');
 const users = require('../src/data/users');
 const authSessions = require('../src/data/authSessions');
 const groups = require('../src/data/groups');
+const memberships = require('../src/data/memberships');
+const studySessions = require('../src/data/studySessions');
+const { withTransaction } = require('../src/data/db');
 
 describe('data layer', { skip: skipDb }, () => {
   let db;
@@ -68,5 +71,117 @@ describe('data layer', { skip: skipDb }, () => {
       { id: groupId, name: 'Alpha', courseCode: 'X1', courseName: 'New name', isPrivate: true, memberCount: 1 },
       { id: emptyId, name: 'Beta', courseCode: 'X1', courseName: 'New name', isPrivate: false, memberCount: 0 },
     ]);
+  });
+
+  test('groups: filter by course, list and find courses, find, update and delete a group', async () => {
+    const owner = await users.insertUser(db.pool, { email: 'fay@example.invalid', passwordHash: 'h' });
+    const courseA = await groups.upsertCourse(db.pool, { code: 'Y1', name: 'Course A' });
+    const courseB = await groups.upsertCourse(db.pool, { code: 'Y2', name: 'Course B' });
+    const groupA = await groups.insertGroup(db.pool, { courseId: courseA, ownerId: owner.id, name: 'In A', isPrivate: false });
+    await groups.insertGroup(db.pool, { courseId: courseB, ownerId: owner.id, name: 'In B', isPrivate: false });
+    await groups.ensureMembership(db.pool, { userId: owner.id, groupId: groupA, status: 'approved' });
+
+    assert.deepEqual((await groups.listGroupsWithCounts(db.pool, { courseId: courseA })).map((group) => group.name), ['In A']);
+    assert.ok((await groups.listCourses(db.pool)).some((course) => course.id === courseB && course.code === 'Y2'));
+    assert.deepEqual(await groups.findCourse(db.pool, courseA), { id: courseA, code: 'Y1', name: 'Course A' });
+    assert.equal(await groups.findCourse(db.pool, 999999), null);
+
+    assert.deepEqual(await groups.findGroup(db.pool, groupA), {
+      id: groupA, name: 'In A', courseId: courseA, courseCode: 'Y1', courseName: 'Course A', isPrivate: false,
+      ownerId: owner.id, ownerEmail: 'fay@example.invalid', memberCount: 1,
+    });
+    assert.equal(await groups.findGroup(db.pool, 999999), null);
+
+    assert.equal(await groups.updateGroup(db.pool, groupA, { isPrivate: true }), true);
+    const updated = await groups.findGroup(db.pool, groupA);
+    assert.equal(updated.name, 'In A');
+    assert.equal(updated.isPrivate, true);
+    assert.equal(await groups.updateGroup(db.pool, 999999, { name: 'x' }), false);
+
+    assert.equal(await groups.deleteGroup(db.pool, groupA), true);
+    assert.equal(await groups.deleteGroup(db.pool, groupA), false);
+  });
+
+  test('memberships: a second insert returns null, approve and delete act only on pending rows', async () => {
+    const owner = await users.insertUser(db.pool, { email: 'gil@example.invalid', passwordHash: 'h' });
+    const asker = await users.insertUser(db.pool, { email: 'hal@example.invalid', passwordHash: 'h' });
+    const courseId = await groups.upsertCourse(db.pool, { code: 'Z1', name: 'Course Z' });
+    const groupId = await groups.insertGroup(db.pool, { courseId, ownerId: owner.id, name: 'Zed', isPrivate: true });
+
+    assert.deepEqual(await memberships.insertMembership(db.pool, { userId: owner.id, groupId, status: 'approved' }),
+      { userId: owner.id, groupId, status: 'approved' });
+    assert.equal(await memberships.insertMembership(db.pool, { userId: owner.id, groupId, status: 'pending' }), null);
+    await memberships.insertMembership(db.pool, { userId: asker.id, groupId, status: 'pending' });
+
+    const requests = await memberships.listPendingRequests(db.pool, groupId);
+    assert.deepEqual(requests.map(({ requestedAt, ...rest }) => rest), [{ userId: asker.id, email: 'hal@example.invalid' }]);
+    assert.ok(!Number.isNaN(Date.parse(requests[0].requestedAt)));
+
+    assert.equal(await memberships.approvePending(db.pool, { userId: owner.id, groupId }), null);
+    assert.equal(await memberships.deletePending(db.pool, { userId: owner.id, groupId }), false);
+    assert.deepEqual(await memberships.approvePending(db.pool, { userId: asker.id, groupId }),
+      { userId: asker.id, groupId, status: 'approved' });
+    assert.equal(await memberships.deletePending(db.pool, { userId: asker.id, groupId }), false);
+
+    assert.deepEqual(await memberships.listGroupsOfUser(db.pool, owner.id), [
+      { id: groupId, name: 'Zed', courseCode: 'Z1', courseName: 'Course Z', isPrivate: true, status: 'approved', isOwner: true },
+    ]);
+    assert.equal((await memberships.listGroupsOfUser(db.pool, asker.id))[0].isOwner, false);
+
+    assert.equal(await memberships.deleteMembership(db.pool, { userId: asker.id, groupId }), true);
+    assert.equal(await memberships.deleteMembership(db.pool, { userId: asker.id, groupId }), false);
+    assert.equal(await memberships.findMembership(db.pool, { userId: asker.id, groupId }), null);
+  });
+
+  test('withTransaction commits on success and rolls back on an error', async () => {
+    const owner = await users.insertUser(db.pool, { email: 'ida@example.invalid', passwordHash: 'h' });
+    const courseId = await groups.upsertCourse(db.pool, { code: 'T1', name: 'Course T' });
+    const countGroups = async () => (await db.pool.query('SELECT count(*)::int AS n FROM study_groups WHERE course_id = $1', [courseId])).rows[0].n;
+
+    const id = await withTransaction(db.pool, (client) => groups.insertGroup(client, { courseId, ownerId: owner.id, name: 'Kept', isPrivate: false }));
+    assert.equal(typeof id, 'number');
+    assert.equal(await countGroups(), 1);
+
+    await assert.rejects(withTransaction(db.pool, async (client) => {
+      await groups.insertGroup(client, { courseId, ownerId: owner.id, name: 'Dropped', isPrivate: false });
+      throw new Error('boom');
+    }), /boom/);
+    assert.equal(await countGroups(), 1);
+  });
+
+  test('study sessions: insert, find with owner, partial update, delete, and upcoming only for approved members', async () => {
+    const owner = await users.insertUser(db.pool, { email: 'jo@example.invalid', passwordHash: 'h' });
+    const pending = await users.insertUser(db.pool, { email: 'kim@example.invalid', passwordHash: 'h' });
+    const courseId = await groups.upsertCourse(db.pool, { code: 'S1', name: 'Course S' });
+    const groupId = await groups.insertGroup(db.pool, { courseId, ownerId: owner.id, name: 'Sessions', isPrivate: true });
+    await memberships.insertMembership(db.pool, { userId: owner.id, groupId, status: 'approved' });
+    await memberships.insertMembership(db.pool, { userId: pending.id, groupId, status: 'pending' });
+
+    const hour = 60 * 60 * 1000;
+    const later = await studySessions.insertSession(db.pool, { groupId, title: 'Later', startsAt: new Date(Date.now() + 2 * hour), place: 'Room 2' });
+    const sooner = await studySessions.insertSession(db.pool, { groupId, title: 'Sooner', startsAt: new Date(Date.now() + hour), place: 'Room 1' });
+    const past = await studySessions.insertSession(db.pool, { groupId, title: 'Past', startsAt: new Date(Date.now() - hour), place: 'Room 0' });
+
+    assert.deepEqual(await studySessions.findSessionWithOwner(db.pool, later.id), { ...later, ownerId: owner.id });
+    assert.equal(await studySessions.findSessionWithOwner(db.pool, 999999), null);
+
+    const renamed = await studySessions.updateSession(db.pool, later.id, { title: 'Renamed' });
+    assert.deepEqual(renamed, { ...later, title: 'Renamed' });
+    assert.equal(await studySessions.updateSession(db.pool, 999999, { title: 'x' }), null);
+
+    assert.deepEqual((await studySessions.listGroupSessions(db.pool, groupId)).map((s) => s.id), [past.id, sooner.id, later.id]);
+    const upcoming = await studySessions.listUpcomingForUser(db.pool, owner.id);
+    assert.deepEqual(upcoming.map((s) => s.id), [sooner.id, later.id]);
+    assert.equal(upcoming[0].groupName, 'Sessions');
+    assert.equal(upcoming[0].courseCode, 'S1');
+    assert.deepEqual(await studySessions.listUpcomingForUser(db.pool, pending.id), []);
+
+    assert.equal(await studySessions.deleteSession(db.pool, past.id), true);
+    assert.equal(await studySessions.deleteSession(db.pool, past.id), false);
+
+    const startsAt = new Date(Date.now() + 3 * hour);
+    const seeded = await studySessions.ensureSession(db.pool, { groupId, title: 'Seeded', startsAt, place: 'A' });
+    assert.equal(await studySessions.ensureSession(db.pool, { groupId, title: 'Seeded', startsAt, place: 'B' }), seeded);
+    assert.equal((await studySessions.findSessionWithOwner(db.pool, seeded)).place, 'B');
   });
 });

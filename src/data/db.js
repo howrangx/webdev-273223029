@@ -16,4 +16,20 @@ function createPool({ connectionString, schema }) {
   return new Pool({ connectionString, options });
 }
 
-module.exports = { createPool, SCHEMA_NAME };
+// Runs fn with one client inside BEGIN/COMMIT; any error rolls everything back and is rethrown.
+async function withTransaction(pool, fn) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await fn(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+module.exports = { createPool, withTransaction, SCHEMA_NAME };

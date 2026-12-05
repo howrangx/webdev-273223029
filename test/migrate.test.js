@@ -22,16 +22,16 @@ describe('migration runner', { skip: skipDb }, () => {
     if (db) await db.drop();
   });
 
-  test('records 001_initial_schema.sql and creates the slice 1 tables', async () => {
-    const recorded = await db.pool.query('SELECT filename FROM schema_migrations');
-    assert.deepEqual(recorded.rows.map((row) => row.filename), ['001_initial_schema.sql']);
+  test('records 001_initial_schema.sql and 002_study_sessions.sql and creates their tables', async () => {
+    const recorded = await db.pool.query('SELECT filename FROM schema_migrations ORDER BY filename');
+    assert.deepEqual(recorded.rows.map((row) => row.filename), ['001_initial_schema.sql', '002_study_sessions.sql']);
 
     const tables = await db.pool.query(
       'SELECT table_name FROM information_schema.tables WHERE table_schema = $1 ORDER BY table_name',
       [db.schema],
     );
     assert.deepEqual(tables.rows.map((row) => row.table_name),
-      ['auth_sessions', 'courses', 'memberships', 'schema_migrations', 'study_groups', 'users']);
+      ['auth_sessions', 'courses', 'memberships', 'schema_migrations', 'study_groups', 'study_sessions', 'users']);
   });
 
   test('a second run applies nothing', async () => {
@@ -72,6 +72,22 @@ describe('migration runner', { skip: skipDb }, () => {
     // Deleting a group with members removes its memberships too.
     await db.pool.query('DELETE FROM study_groups WHERE id = $1', [group.rows[0].id]);
     const left = await db.pool.query('SELECT count(*)::int AS n FROM memberships');
+    assert.equal(left.rows[0].n, 0);
+  });
+
+  test('deleting a group removes its study sessions too', async () => {
+    const user = await db.pool.query("INSERT INTO users (email, password_hash) VALUES ('s@example.invalid', 'x') RETURNING id");
+    const course = await db.pool.query("INSERT INTO courses (code, name) VALUES ('C2', 'Course') RETURNING id");
+    const group = await db.pool.query(
+      "INSERT INTO study_groups (course_id, owner_id, name) VALUES ($1, $2, 'G2') RETURNING id",
+      [course.rows[0].id, user.rows[0].id],
+    );
+    await db.pool.query(
+      "INSERT INTO study_sessions (group_id, title, starts_at, place) VALUES ($1, 'Week 1', now(), 'Library')",
+      [group.rows[0].id],
+    );
+    await db.pool.query('DELETE FROM study_groups WHERE id = $1', [group.rows[0].id]);
+    const left = await db.pool.query('SELECT count(*)::int AS n FROM study_sessions');
     assert.equal(left.rows[0].n, 0);
   });
 
