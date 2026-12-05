@@ -131,3 +131,8 @@ Plain HTML, CSS and JavaScript served by Express, with design tokens as CSS cust
 - Decline deletes the pending row, so a student may ask again later; Leave also withdraws a pending request; the owner cannot leave their own group.
 - Gap: switching a private group to open leaves its pending requests pending until the owner approves them.
 - Two existing tests changed their expected values (the migration list and the seed counts) because the schema and the seed changed; they check as strictly as before.
+- Slice 3 (AC-9, AC-10): both pass with a fake model client in the tests, and by hand in the live app: real notes got a two-line summary and the tags practice, homework and exam-prep; with no key the notes were saved and the page showed "Summary unavailable".
+- The notes are saved before the model is called, and the summary is written only if the notes have not changed since (`WHERE notes = $2`), so a slow answer never lands on newer notes.
+- The first live test always fell back: gemini-4-hydrogen thinks before answering, a one-word request took 8.3 s with curl, and a real summary exceeded the 10-second timeout. I set the thinking level to low (1.6 s for the same request) and raised the timeout to 20 seconds; the fallback itself worked as specified.
+- Parts the model marks as thinking are skipped before the answer is parsed, so thinking text cannot reach the JSON check.
+- A manual check found that the owner's panels and the loading cards stayed visible to a member on the group page; the server still refused the actions with 403, and the UI was fixed.
