@@ -2,7 +2,7 @@ const { describe, test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { createTestDb, skipDb } = require('./helpers/testDb');
 const { startApp, request, sessionCookieFrom } = require('./helpers/http');
-const { seed } = require('../scripts/seed');
+const { seed, memberEmail } = require('../scripts/seed');
 
 const ACCOUNT = { email: ' Seed@Example.Invalid ', password: 'seed password 1' };
 
@@ -52,15 +52,59 @@ describe('seed', { skip: skipDb }, () => {
   test('running the seed again adds nothing and keeps the password working', async () => {
     await seed(db.pool, ACCOUNT);
     await seed(db.pool, ACCOUNT);
-    assert.equal(await count('users'), 1);
+    assert.equal(await count('users'), 2);
     assert.equal(await count('courses'), 2);
     assert.equal(await count('study_groups'), 3);
-    assert.equal(await count('memberships'), 3);
+    assert.equal(await count('memberships'), 4);
+    assert.equal(await count('study_sessions'), 3);
 
     const login = await request(app.base, '/api/auth/login', {
       method: 'POST',
       body: { email: 'seed@example.invalid', password: ACCOUNT.password },
     });
     assert.equal(login.status, 200);
+  });
+
+  test('the member account signs in with the same password and has a pending request to the private group', async () => {
+    await seed(db.pool, ACCOUNT);
+    assert.equal(memberEmail('seed@example.invalid'), 'seed+member@example.invalid');
+
+    const login = await request(app.base, '/api/auth/login', {
+      method: 'POST',
+      body: { email: 'seed+member@example.invalid', password: ACCOUNT.password },
+    });
+    assert.equal(login.status, 200);
+    const cookie = sessionCookieFrom(login);
+
+    const { rows } = await db.pool.query(
+      `SELECT g.name, m.status FROM memberships m
+       JOIN users u ON u.id = m.user_id JOIN study_groups g ON g.id = m.group_id
+       WHERE u.email = 'seed+member@example.invalid'`,
+    );
+    assert.deepEqual(rows, [{ name: 'Exam Prep Crew', status: 'pending' }]);
+
+    const upcoming = await request(app.base, '/api/sessions/upcoming', { cookie });
+    assert.deepEqual((await upcoming.json()).sessions, []);
+  });
+
+  test('the seed gives "Python Beginners" two future sessions and one past one, and the owner sees the future two in order', async () => {
+    await seed(db.pool, ACCOUNT);
+    const { rows } = await db.pool.query(
+      `SELECT s.title, s.starts_at > now() AS future FROM study_sessions s
+       JOIN study_groups g ON g.id = s.group_id
+       WHERE g.name = 'Python Beginners' ORDER BY s.starts_at`,
+    );
+    assert.deepEqual(rows, [
+      { title: 'Getting started with Python', future: false },
+      { title: 'Loops and lists', future: true },
+      { title: 'Functions practice', future: true },
+    ]);
+
+    const login = await request(app.base, '/api/auth/login', {
+      method: 'POST',
+      body: { email: 'seed@example.invalid', password: ACCOUNT.password },
+    });
+    const upcoming = await request(app.base, '/api/sessions/upcoming', { cookie: sessionCookieFrom(login) });
+    assert.deepEqual((await upcoming.json()).sessions.map((s) => s.title), ['Loops and lists', 'Functions practice']);
   });
 });
