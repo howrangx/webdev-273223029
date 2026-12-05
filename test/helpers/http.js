@@ -28,4 +28,14 @@ function sessionCookieFrom(res) {
   return header ? header.split(';')[0] : null;
 }
 
-module.exports = { startApp, request, sessionCookieFrom };
+// Signs up a new account and returns its id and session cookie.
+async function signUp(base, email) {
+  const res = await request(base, '/api/auth/signup', { method: 'POST', body: { email, password: 'correct horse battery' } });
+  if (res.status !== 201) {
+    throw new Error(`Sign-up for ${email} answered ${res.status}.`);
+  }
+  const { user } = await res.json();
+  return { id: user.id, cookie: sessionCookieFrom(res) };
+}
+
+module.exports = { startApp, request, sessionCookieFrom, signUp };

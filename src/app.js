@@ -4,6 +4,7 @@ const { AppError } = require('./services/errors');
 const { loadUser } = require('./routes/session');
 const { authRoutes } = require('./routes/auth');
 const { groupRoutes } = require('./routes/groups');
+const { sessionRoutes } = require('./routes/sessions');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const GENERIC_ERROR = 'Something went wrong. Please try again.';
@@ -25,6 +26,17 @@ function errorHandler(err, req, res, next) {
   res.status(500).json({ error: GENERIC_ERROR });
 }
 
+// Serves a page from public/ to a signed-in user and sends anyone else to the sign-in screen.
+function page(file) {
+  return (req, res) => {
+    if (!req.user) {
+      res.redirect('/login');
+      return;
+    }
+    res.sendFile(path.join(PUBLIC_DIR, file));
+  };
+}
+
 // Builds the Express app on a database pool; the cookie is Secure when the public URL is https.
 function createApp({ pool, publicBaseUrl = process.env.PUBLIC_BASE_URL }) {
   const secureCookie = typeof publicBaseUrl === 'string' && publicBaseUrl.startsWith('https');
@@ -43,6 +55,7 @@ function createApp({ pool, publicBaseUrl = process.env.PUBLIC_BASE_URL }) {
 
   app.use(authRoutes({ pool, secureCookie }));
   app.use(groupRoutes({ pool }));
+  app.use(sessionRoutes({ pool }));
 
   app.use('/api', (req, res) => {
     res.status(404).json({ error: 'Not found.' });
@@ -60,13 +73,9 @@ function createApp({ pool, publicBaseUrl = process.env.PUBLIC_BASE_URL }) {
     res.sendFile(path.join(PUBLIC_DIR, 'login.html'));
   });
 
-  app.get('/groups', (req, res) => {
-    if (!req.user) {
-      res.redirect('/login');
-      return;
-    }
-    res.sendFile(path.join(PUBLIC_DIR, 'groups.html'));
-  });
+  app.get('/groups', page('groups.html'));
+  app.get('/groups/:id', page('group.html'));
+  app.get('/sessions', page('sessions.html'));
 
   app.use(errorHandler);
   return app;
