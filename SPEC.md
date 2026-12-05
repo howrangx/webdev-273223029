@@ -123,3 +123,10 @@ Plain HTML, CSS and JavaScript served by Express, with design tokens as CSS cust
 - I changed the plan before approving it: the pages are served only through the /login and /groups routes, so /groups.html cannot skip the sign-in redirect.
 - The agent added things the spec did not ask for and I kept them: a dummy bcrypt compare for unknown e-mails so the reply time does not reveal which e-mails exist, a 72-byte password limit, and a 400 for a malformed JSON body.
 - Two layer commits left files out, so CI fails on those commits; later commits added them.
+- Slice 2 (AC-3 to AC-8, AC-12, plus creating a group): all pass and are traced in the table above.
+- A double join is refused by the unique constraint (`INSERT ... ON CONFLICT DO NOTHING`), not by a lookup before the insert, so two requests at the same moment still leave one row.
+- Creating a group and the owner's membership run in one transaction (`withTransaction` in `src/data/db.js`); a test makes the membership insert fail and checks that no group is left behind.
+- A missing group answers 404 before the owner check answers 403, so a 403 tells a caller the group exists; groups are visible in the list anyway, so nothing new is revealed.
+- Decline deletes the pending row, so a student may ask again later; Leave also withdraws a pending request; the owner cannot leave their own group.
+- Gap: switching a private group to open leaves its pending requests pending until the owner approves them.
+- Two existing tests changed their expected values (the migration list and the seed counts) because the schema and the seed changed; they check as strictly as before.
