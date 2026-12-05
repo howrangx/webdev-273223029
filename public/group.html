@@ -106,9 +106,21 @@
           <button type="submit" class="button" data-busy-label="Scheduling…">Schedule session</button>
         </form>
 
+        <div class="field tag-filter" id="tag-filter-field" hidden>
+          <label for="tag-filter">Show sessions tagged</label>
+          <select id="tag-filter">
+            <option value="">All sessions</option>
+            <option value="exam-prep">exam-prep</option>
+            <option value="homework">homework</option>
+            <option value="theory">theory</option>
+            <option value="practice">practice</option>
+            <option value="project">project</option>
+          </select>
+        </div>
+
         <p class="message" id="sessions-message" role="status"></p>
         <div class="state" id="sessions-empty" hidden>
-          <h3>No sessions scheduled yet</h3>
+          <h3 id="sessions-empty-title">No sessions scheduled yet</h3>
           <p id="sessions-empty-text">The owner adds sessions here with a date, time and place.</p>
         </div>
         <ul class="item-list" id="sessions" aria-labelledby="sessions-title"></ul>

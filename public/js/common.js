@@ -22,10 +22,11 @@
     };
   }
 
-  // Puts a button into its busy state with its data-busy-label, or back to its idle label.
+  // Puts a button into its busy state with its data-busy-label and aria-busy, or back to its idle label.
   function setBusy(button, busy) {
     if (!button.dataset.idleLabel) button.dataset.idleLabel = button.textContent;
     button.disabled = busy;
+    button.setAttribute('aria-busy', String(busy));
     button.textContent = busy ? button.dataset.busyLabel || 'Working…' : button.dataset.idleLabel;
   }
 

@@ -12,7 +12,10 @@ const pageStatus = byId('page-status');
 const editForm = byId('edit-form');
 const scheduleForm = byId('schedule-form');
 const leaveButton = byId('leave');
+const tagFilter = byId('tag-filter');
 let current = null;
+// Counts filter requests, so only the answer to the latest choice is shown.
+let filterRequest = 0;
 
 // Sends the visitor to sign in when a call answered 401; returns true when it did.
 function signedOut(result) {
@@ -87,7 +90,59 @@ function renderRequests(group) {
   }));
 }
 
-// Builds one session row, with Edit and Delete for the owner.
+// Builds the model's summary and tags, labelled as a suggestion, or "Summary unavailable" when notes have none.
+function summaryBlock(session) {
+  if (!session.summary) {
+    return element('p', 'hint', 'Summary unavailable');
+  }
+  const block = element('section', 'summary');
+  const labelId = `session-summary-${session.id}`;
+  block.setAttribute('aria-labelledby', labelId);
+  const label = element('p', 'label-text', 'Summary suggested by the model');
+  label.id = labelId;
+  const tags = element('ul', 'tag-list');
+  tags.setAttribute('aria-label', 'Tags');
+  tags.append(...session.tags.map((tag) => element('li', 'badge', tag)));
+  block.append(label, element('p', 'summary-text', session.summary), tags);
+  return block;
+}
+
+// Builds the saved notes as plain text for members who do not own the group.
+function notesBlock(session) {
+  const block = element('div', 'notes-block');
+  block.append(element('p', 'label-text', 'Notes'), element('p', 'notes', session.notes));
+  return block;
+}
+
+// Builds the owner's form to paste the notes of a session, with the note on what is sent to the model.
+function notesForm(session) {
+  const form = element('form', 'form notes-form');
+  const textarea = element('textarea');
+  textarea.name = 'notes';
+  textarea.rows = 5;
+  textarea.maxLength = 10000;
+  textarea.required = true;
+  textarea.value = session.notes || '';
+  const hintId = `session-notes-hint-${session.id}`;
+  textarea.setAttribute('aria-describedby', hintId);
+  const wrap = field(`session-notes-${session.id}`, `Notes for ${session.title}`, textarea);
+  const hint = element('p', 'hint', 'Only these notes are sent to Google Gemini to write a summary.');
+  hint.id = hintId;
+  wrap.append(hint);
+  const message = element('p', 'message');
+  message.setAttribute('role', 'status');
+  const save = element('button', 'button', 'Save notes');
+  save.type = 'submit';
+  save.dataset.busyLabel = 'Summarising...';
+  form.append(wrap, message, save);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    saveNotes(session, textarea, save, message);
+  });
+  return form;
+}
+
+// Builds one session row, with notes and summary, and Edit, Delete and the notes form for the owner.
 function sessionItem(session, isOwner) {
   const item = element('li', 'item');
   const head = element('div', 'item-head');
@@ -100,6 +155,14 @@ function sessionItem(session, isOwner) {
   const when = element('p');
   when.append(time);
   item.append(head, when, element('p', 'hint', session.place));
+  if (isOwner) {
+    item.append(notesForm(session));
+  } else if (session.notes) {
+    item.append(notesBlock(session));
+  }
+  if (session.notes) {
+    item.append(summaryBlock(session));
+  }
   if (isOwner) {
     const edit = actionButton('Edit', 'Opening…', `Edit ${session.title}`);
     const remove = actionButton('Delete', 'Deleting…', `Delete ${session.title}`, 'button button-danger');
@@ -117,6 +180,7 @@ function renderSessions(group) {
   const list = byId('sessions');
   const empty = byId('sessions-empty');
   byId('sessions-hidden').hidden = group.sessions !== null;
+  byId('tag-filter-field').hidden = group.sessions === null;
   scheduleForm.hidden = !group.isOwner;
   scheduleForm.elements.startsAt.min = toLocalInput(new Date().toISOString());
   if (group.sessions === null) {
@@ -124,11 +188,70 @@ function renderSessions(group) {
     list.replaceChildren();
     return;
   }
-  empty.hidden = group.sessions.length > 0;
-  byId('sessions-empty-text').textContent = group.isOwner
-    ? 'Add the first one with the form above: a title, a date and time, and a place.'
-    : 'The owner has not scheduled any sessions yet. They show up here and on My sessions.';
-  list.replaceChildren(...group.sessions.map((session) => sessionItem(session, group.isOwner)));
+  if (tagFilter.value) {
+    applyFilter();
+    return;
+  }
+  drawSessions(group.sessions, group.isOwner, '');
+}
+
+// Puts a list of sessions on the page, with an empty state that fits the chosen tag.
+function drawSessions(sessions, isOwner, tag) {
+  byId('sessions-empty').hidden = sessions.length > 0;
+  byId('sessions-empty-title').textContent = tag ? `No sessions tagged ${tag}` : 'No sessions scheduled yet';
+  let text = 'The owner has not scheduled any sessions yet. They show up here and on My sessions.';
+  if (tag) {
+    text = 'Choose "All sessions" above to see every session of this group.';
+  } else if (isOwner) {
+    text = 'Add the first one with the form above: a title, a date and time, and a place.';
+  }
+  byId('sessions-empty-text').textContent = text;
+  byId('sessions').replaceChildren(...sessions.map((session) => sessionItem(session, isOwner)));
+}
+
+// Shows only the sessions with the chosen tag, asked from the server, or all of them when no tag is chosen.
+async function applyFilter() {
+  const tag = tagFilter.value;
+  const box = byId('sessions-message');
+  filterRequest += 1;
+  const request = filterRequest;
+  if (!tag) {
+    tagFilter.removeAttribute('aria-busy');
+    drawSessions(current.sessions, current.isOwner, '');
+    return;
+  }
+  tagFilter.setAttribute('aria-busy', 'true');
+  const result = await window.api.get(`${apiBase}/sessions?tag=${encodeURIComponent(tag)}`);
+  if (request !== filterRequest) return;
+  tagFilter.removeAttribute('aria-busy');
+  if (signedOut(result)) return;
+  if (!result.ok) {
+    say(box, result.error, 'error');
+    return;
+  }
+  drawSessions(result.data.sessions, current.isOwner, tag);
+  const count = result.data.sessions.length;
+  pageStatus.textContent = `${count} ${count === 1 ? 'session' : 'sessions'} tagged ${tag}.`;
+}
+
+// Saves the owner's notes; the model's summary, or "Summary unavailable", shows after the reload.
+async function saveNotes(session, textarea, button, box) {
+  say(box, '');
+  setBusy(button, true);
+  const result = await window.api.put(`/api/sessions/${session.id}/notes`, { notes: textarea.value });
+  if (signedOut(result)) return;
+  setBusy(button, false);
+  if (!result.ok) {
+    say(box, result.error, 'error');
+    return;
+  }
+  const summarised = result.data.session.summaryStatus === 'ok';
+  await load({ quiet: true });
+  say(byId('sessions-message'), summarised
+    ? `Notes saved for ${session.title}, with a summary suggested by the model.`
+    : `Notes saved for ${session.title}. Summary unavailable: the model did not answer, so only the notes are shown.`, 'success');
+  const again = byId(`session-notes-${session.id}`);
+  if (again) again.focus();
 }
 
 // Puts the whole group on the page.
@@ -291,5 +414,9 @@ leaveButton.addEventListener('click', leave);
 editForm.addEventListener('submit', saveGroup);
 byId('delete-group').addEventListener('click', deleteGroup);
 scheduleForm.addEventListener('submit', schedule);
+tagFilter.addEventListener('change', () => {
+  say(byId('sessions-message'), '');
+  applyFilter();
+});
 window.ui.initHeader();
 load();

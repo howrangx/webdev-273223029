@@ -176,7 +176,8 @@ a {
 }
 
 .field input,
-.field select {
+.field select,
+.field textarea {
   min-height: var(--tap);
   padding: var(--space-2) var(--space-3);
   border: var(--border-width) solid var(--color-muted);
@@ -493,4 +494,51 @@ details.panel[open] > summary {
   .group-list {
     grid-template-columns: repeat(3, 1fr);
   }
+}
+
+/* Session notes, the model's suggested summary and its tags, and the tag filter. */
+.field textarea {
+  min-height: calc(var(--tap) * 3);
+  resize: vertical;
+  line-height: var(--leading);
+}
+
+.tag-filter {
+  max-width: var(--form-max);
+}
+
+.label-text {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+
+.notes-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.notes,
+.summary-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-bg);
+  border: var(--border-width) dashed var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.tag-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
