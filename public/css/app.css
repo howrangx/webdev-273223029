@@ -362,9 +362,9 @@ h3 {
   border-radius: var(--radius-md);
 }
 
-.state[hidden],
+/* The hidden attribute always wins, whatever display a class sets or where that class comes in this file. */
 [hidden] {
-  display: none;
+  display: none !important;
 }
 
 /* Groups page controls, the group page's sections, and lists of sessions and requests. */
