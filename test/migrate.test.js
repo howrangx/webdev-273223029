@@ -22,9 +22,10 @@ describe('migration runner', { skip: skipDb }, () => {
     if (db) await db.drop();
   });
 
-  test('records 001_initial_schema.sql and 002_study_sessions.sql and creates their tables', async () => {
+  test('records 001_initial_schema.sql, 002_study_sessions.sql and 003_session_notes.sql and creates their tables', async () => {
     const recorded = await db.pool.query('SELECT filename FROM schema_migrations ORDER BY filename');
-    assert.deepEqual(recorded.rows.map((row) => row.filename), ['001_initial_schema.sql', '002_study_sessions.sql']);
+    assert.deepEqual(recorded.rows.map((row) => row.filename),
+      ['001_initial_schema.sql', '002_study_sessions.sql', '003_session_notes.sql']);
 
     const tables = await db.pool.query(
       'SELECT table_name FROM information_schema.tables WHERE table_schema = $1 ORDER BY table_name',

@@ -9,7 +9,13 @@ function toSession(row) {
   };
 }
 
+// Turns a study_sessions row into a session with its notes, summary and tags.
+function toSessionWithNotes(row) {
+  return { ...toSession(row), notes: row.notes, summary: row.summary, tags: row.tags };
+}
+
 const COLUMNS = 'id, group_id, title, starts_at, place';
+const NOTES_COLUMNS = `${COLUMNS}, notes, summary, tags`;
 
 // Inserts a session of a group; returns it.
 async function insertSession(pool, { groupId, title, startsAt, place }) {
@@ -48,13 +54,33 @@ async function deleteSession(pool, id) {
   return rowCount > 0;
 }
 
-// Lists every session of a group, past and future, by start time.
-async function listGroupSessions(pool, groupId) {
+// Lists every session of a group, past and future, by start time, with notes; a tag keeps only sessions that carry it.
+async function listGroupSessions(pool, groupId, { tag = null } = {}) {
   const { rows } = await pool.query(
-    `SELECT ${COLUMNS} FROM study_sessions WHERE group_id = $1 ORDER BY starts_at, id`,
-    [groupId],
+    `SELECT ${NOTES_COLUMNS} FROM study_sessions
+     WHERE group_id = $1 AND ($2::text IS NULL OR $2 = ANY (tags))
+     ORDER BY starts_at, id`,
+    [groupId, tag],
   );
-  return rows.map(toSession);
+  return rows.map(toSessionWithNotes);
+}
+
+// Saves the notes of a session and clears its summary and tags; returns it, or null when it is gone.
+async function saveNotes(pool, id, notes) {
+  const { rows } = await pool.query(
+    `UPDATE study_sessions SET notes = $2, summary = NULL, tags = NULL WHERE id = $1 RETURNING ${NOTES_COLUMNS}`,
+    [id, notes],
+  );
+  return rows.length ? toSessionWithNotes(rows[0]) : null;
+}
+
+// Saves a summary and tags for exactly these notes; returns the session, or null when it is gone or its notes changed.
+async function saveSummary(pool, id, { notes, summary, tags }) {
+  const { rows } = await pool.query(
+    `UPDATE study_sessions SET summary = $3, tags = $4 WHERE id = $1 AND notes = $2 RETURNING ${NOTES_COLUMNS}`,
+    [id, notes, summary, tags],
+  );
+  return rows.length ? toSessionWithNotes(rows[0]) : null;
 }
 
 // Lists the future sessions of the groups where the user is approved, by start time, with group and course.
@@ -90,6 +116,8 @@ module.exports = {
   updateSession,
   deleteSession,
   listGroupSessions,
+  saveNotes,
+  saveSummary,
   listUpcomingForUser,
   ensureSession,
 };

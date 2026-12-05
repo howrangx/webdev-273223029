@@ -184,4 +184,48 @@ describe('data layer', { skip: skipDb }, () => {
     assert.equal(await studySessions.ensureSession(db.pool, { groupId, title: 'Seeded', startsAt, place: 'B' }), seeded);
     assert.equal((await studySessions.findSessionWithOwner(db.pool, seeded)).place, 'B');
   });
+
+  test('session notes: save clears the summary, the summary lands only on the same notes, and a tag filters the list', async () => {
+    const owner = await users.insertUser(db.pool, { email: 'lee@example.invalid', passwordHash: 'h' });
+    const courseId = await groups.upsertCourse(db.pool, { code: 'N1', name: 'Course N' });
+    const groupId = await groups.insertGroup(db.pool, { courseId, ownerId: owner.id, name: 'Notes', isPrivate: false });
+    const hour = 60 * 60 * 1000;
+    const first = await studySessions.insertSession(db.pool, { groupId, title: 'First', startsAt: new Date(Date.now() - 2 * hour), place: 'A' });
+    const second = await studySessions.insertSession(db.pool, { groupId, title: 'Second', startsAt: new Date(Date.now() - hour), place: 'B' });
+
+    const listed = await studySessions.listGroupSessions(db.pool, groupId);
+    assert.deepEqual(listed[0], { ...first, notes: null, summary: null, tags: null });
+
+    const saved = await studySessions.saveNotes(db.pool, first.id, 'Loops and lists');
+    assert.deepEqual(saved, { ...first, notes: 'Loops and lists', summary: null, tags: null });
+    assert.equal(await studySessions.saveNotes(db.pool, 999999, 'x'), null);
+
+    const tags = ['practice', 'homework', 'theory'];
+    const summarised = await studySessions.saveSummary(db.pool, first.id, { notes: 'Loops and lists', summary: 'We practised loops.', tags });
+    assert.deepEqual(summarised, { ...saved, summary: 'We practised loops.', tags });
+    assert.equal(await studySessions.saveSummary(db.pool, first.id, { notes: 'Older notes', summary: 'Stale.', tags }), null);
+    assert.equal(await studySessions.saveSummary(db.pool, 999999, { notes: 'x', summary: 'y', tags }), null);
+
+    assert.deepEqual((await studySessions.listGroupSessions(db.pool, groupId, { tag: 'theory' })).map((s) => s.id), [first.id]);
+    assert.deepEqual((await studySessions.listGroupSessions(db.pool, groupId, { tag: 'project' })).map((s) => s.id), []);
+    assert.deepEqual((await studySessions.listGroupSessions(db.pool, groupId, { tag: null })).map((s) => s.id), [first.id, second.id]);
+
+    const resaved = await studySessions.saveNotes(db.pool, first.id, 'New notes');
+    assert.equal(resaved.summary, null);
+    assert.equal(resaved.tags, null);
+  });
+
+  test('the database refuses two tags, an unknown tag, a null tag and a summary without notes', async () => {
+    const owner = await users.insertUser(db.pool, { email: 'max@example.invalid', passwordHash: 'h' });
+    const courseId = await groups.upsertCourse(db.pool, { code: 'N2', name: 'Course N2' });
+    const groupId = await groups.insertGroup(db.pool, { courseId, ownerId: owner.id, name: 'Checks', isPrivate: false });
+    const session = await studySessions.insertSession(db.pool, { groupId, title: 'S', startsAt: new Date(), place: 'A' });
+    const set = (sql, params) => db.pool.query(`UPDATE study_sessions SET ${sql} WHERE id = $1`, [session.id, ...params]);
+
+    await assert.rejects(set("notes = 'n', tags = $2", [['theory', 'practice']]), { constraint: 'study_sessions_tags_check' });
+    await assert.rejects(set("notes = 'n', tags = $2", [['theory', 'practice', 'gossip']]), { constraint: 'study_sessions_tags_check' });
+    await assert.rejects(set("notes = 'n', tags = $2", [['theory', 'practice', null]]), { constraint: 'study_sessions_tags_check' });
+    await assert.rejects(set("summary = 'S'", []), { constraint: 'study_sessions_summary_needs_notes' });
+    await set("notes = 'n', summary = 'S', tags = $2", [['theory', 'practice', 'project']]);
+  });
 });

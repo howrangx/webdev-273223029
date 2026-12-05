@@ -131,14 +131,14 @@ describe('groups service', { skip: skipDb }, () => {
 
     const asOwner = await getGroup(db.pool, owner, groupId);
     assert.equal(asOwner.isOwner, true);
-    assert.deepEqual(asOwner.sessions, [session]);
+    assert.deepEqual(asOwner.sessions, [{ ...session, notes: null, summary: null, tags: null }]);
     assert.deepEqual(asOwner.requests.map((request) => request.userId), [asker]);
     assert.equal(asOwner.ownerId, undefined);
 
     const asMember = await getGroup(db.pool, member, String(groupId));
     assert.equal(asMember.myStatus, 'approved');
     assert.equal(asMember.isOwner, false);
-    assert.deepEqual(asMember.sessions, [session]);
+    assert.deepEqual(asMember.sessions, [{ ...session, notes: null, summary: null, tags: null }]);
     assert.equal(asMember.requests, null);
 
     const asAsker = await getGroup(db.pool, asker, groupId);
