@@ -52,6 +52,10 @@ function groupRoutes({ pool }) {
     res.status(204).end();
   });
 
+  router.get('/api/groups/:id/sessions', async (req, res) => {
+    res.json({ sessions: await sessions.listGroupSessions(pool, req.user.id, req.params.id, { tag: req.query.tag }) });
+  });
+
   router.post('/api/groups/:id/sessions', async (req, res) => {
     res.status(201).json({ session: await sessions.scheduleSession(pool, req.user.id, req.params.id, req.body || {}) });
   });
