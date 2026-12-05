@@ -2,7 +2,7 @@
 
 const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 const DEFAULT_MODEL = 'gemini-4-hydrogen';
-const DEFAULT_TIMEOUT_MS = 10000;
+const DEFAULT_TIMEOUT_MS = 20000;
 
 // The JSON shape the model is asked to answer in.
 const RESPONSE_SCHEMA = {
@@ -27,7 +27,11 @@ function createGeminiClient({ apiKey, model = DEFAULT_MODEL, timeoutMs = DEFAULT
         headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: 'application/json', responseSchema: RESPONSE_SCHEMA },
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: RESPONSE_SCHEMA,
+            thinkingConfig: { thinkingLevel: 'low' },
+          },
         }),
         signal: AbortSignal.timeout(timeoutMs),
       });
@@ -50,7 +54,10 @@ function createGeminiClient({ apiKey, model = DEFAULT_MODEL, timeoutMs = DEFAULT
       throw new Error('The model sent an answer that is not JSON.');
     }
     const parts = data?.candidates?.[0]?.content?.parts;
-    const text = Array.isArray(parts) ? parts.map((part) => (typeof part?.text === 'string' ? part.text : '')).join('') : '';
+    // Joins the answer text, leaving out thought parts so thinking never reaches the parsed JSON.
+    const text = Array.isArray(parts)
+      ? parts.map((part) => (part?.thought !== true && typeof part?.text === 'string' ? part.text : '')).join('')
+      : '';
     if (!text.trim()) {
       throw new Error('The model gave an empty answer.');
     }

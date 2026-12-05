@@ -61,6 +61,37 @@ describe('Gemini client', () => {
       properties: { summary: { type: 'STRING' }, tags: { type: 'ARRAY', items: { type: 'STRING' } } },
       required: ['summary', 'tags'],
     });
+    assert.deepEqual(body.generationConfig.thinkingConfig, { thinkingLevel: 'low' });
+  });
+
+  test('waits 20 seconds by default and uses timeoutMs when one is given', async (t) => {
+    const timeout = t.mock.method(AbortSignal, 'timeout');
+    const fetch = fakeFetch(() => reply(200, answerBody(ANSWER)));
+    await createGeminiClient({ apiKey: KEY, fetchImpl: fetch.impl }).generate(PROMPT);
+    await createGeminiClient({ apiKey: KEY, timeoutMs: 1234, fetchImpl: fetch.impl }).generate(PROMPT);
+    assert.deepEqual(timeout.mock.calls.map((call) => call.arguments), [[20000], [1234]]);
+  });
+
+  test('leaves out thought parts and joins only the answer text', async () => {
+    const body = {
+      candidates: [{
+        content: {
+          parts: [
+            { text: 'Thinking: the notes are about loops {"summary":"draft"}', thought: true },
+            { text: '{"summary":' },
+            { text: '"x"}', thought: false },
+          ],
+        },
+      }],
+    };
+    const client = createGeminiClient({ apiKey: KEY, fetchImpl: fakeFetch(() => reply(200, body)).impl });
+    assert.equal(await client.generate(PROMPT), '{"summary":"x"}');
+  });
+
+  test('an answer made only of thought parts throws an empty-answer error', async () => {
+    const body = { candidates: [{ content: { parts: [{ text: '{"summary":"draft","tags":[]}', thought: true }] } }] };
+    const client = createGeminiClient({ apiKey: KEY, fetchImpl: fakeFetch(() => reply(200, body)).impl });
+    await rejectsQuietly(client.generate(PROMPT), /empty answer/);
   });
 
   test('uses the default model when none is given and joins the text of every part', async () => {

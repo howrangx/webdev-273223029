@@ -41,7 +41,7 @@ Study groups.
 - Why: it is the fast, low-cost model of the current Gemini family and is on the free tier, the notes are plain text, and the output (two lines and three tags from a fixed list) is easy to validate and to fake in tests.
 - Output: a summary of at most two lines and exactly three tags from the fixed list exam-prep, homework, theory, practice, project; anything else is rejected and treated as a failure.
 - Call site: `src/services/summary.js`, which receives the client as a parameter; the Gemini client lives only in `src/clients/gemini.js`.
-- When it fails: a missing key, a 10-second timeout, a 429 rate limit or an invalid answer all save the notes without a summary, and the session shows "Summary unavailable" while the rest of the page keeps working.
+- When it fails: a missing key, a 20-second timeout, a 429 rate limit or an invalid answer all save the notes without a summary, and the session shows "Summary unavailable" while the rest of the page keeps working.
 - Data that leaves the app: only the pasted notes text goes to Google; the owner is told this next to the notes field, and prompts and answers are never logged.
 
 ## Auth
