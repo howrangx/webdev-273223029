@@ -37,9 +37,8 @@ Study groups.
 <!-- Which model, which modality, and what it does for a user.
      Name three things or the check fails: the input it receives, the output it produces,
      and what happens when the model is slow, rate-limited or wrong. -->
-- Model: Gemini Flash through the Gemini API, text only; the model name comes from `MODEL_NAME` (default `gemini-2.5-flash`).
-- Why: notes are plain text, the free tier is enough for a course project, and the output (two lines and three tags from a fixed list) is easy to validate and to fake in tests.
-- Input: the notes text the owner pastes for one session, and nothing else: no names, e-mail addresses or user ids.
+- Model: Gemini 4 Hydrogen through the Gemini API, text only; the model name comes from `MODEL_NAME` (default `gemini-4-hydrogen`).
+- Why: it is the fast, low-cost model of the current Gemini family and is on the free tier, the notes are plain text, and the output (two lines and three tags from a fixed list) is easy to validate and to fake in tests.
 - Output: a summary of at most two lines and exactly three tags from the fixed list exam-prep, homework, theory, practice, project; anything else is rejected and treated as a failure.
 - Call site: `src/services/summary.js`, which receives the client as a parameter; the Gemini client lives only in `src/clients/gemini.js`.
 - When it fails: a missing key, a 10-second timeout, a 429 rate limit or an invalid answer all save the notes without a summary, and the session shows "Summary unavailable" while the rest of the page keeps working.
