@@ -7,20 +7,31 @@ const { startApp, request, sessionCookieFrom } = require('./helpers/http');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
-// Asserts a page has lang, a real title, and a label for every input.
+// Asserts a page has lang, a real title, and a label for every input and select.
 function assertPageBasics(html, title) {
   assert.match(html, /<html lang="en">/);
   assert.match(html, new RegExp(`<title>${title}</title>`));
-  const inputs = [...html.matchAll(/<input[^>]*\sid="([^"]+)"/g)].map((match) => match[1]);
+  const inputs = [...html.matchAll(/<(?:input|select)[^>]*\sid="([^"]+)"/g)].map((match) => match[1]);
   for (const id of inputs) {
-    assert.match(html, new RegExp(`<label for="${id}">`), `input #${id} has a label`);
+    assert.match(html, new RegExp(`<label for="${id}">`), `#${id} has a label`);
   }
-  assert.equal((html.match(/<input/g) || []).length, inputs.length, 'every input has an id');
+  assert.equal((html.match(/<(input|select)\b/g) || []).length, inputs.length, 'every input and select has an id');
+}
+
+// Asserts the shared header: links to Groups and My sessions, the current one marked, and Sign out.
+function assertHeader(html, current) {
+  assert.match(html, /<nav class="topnav" aria-label="Main">/);
+  for (const href of ['/groups', '/sessions']) {
+    const marked = href === current ? ' aria-current="page"' : '';
+    assert.match(html, new RegExp(`<a href="${href}"${marked}>`), href);
+  }
+  assert.match(html, /id="sign-out"/);
 }
 
 describe('pages over HTTP', { skip: skipDb }, () => {
   let db;
   let app;
+  let cookie;
 
   before(async () => {
     db = await createTestDb();
@@ -47,7 +58,8 @@ describe('pages over HTTP', { skip: skipDb }, () => {
       method: 'POST',
       body: { email: 'viewer@example.invalid', password: 'correct horse battery' },
     });
-    const res = await request(app.base, '/groups', { cookie: sessionCookieFrom(signup) });
+    cookie = sessionCookieFrom(signup);
+    const res = await request(app.base, '/groups', { cookie });
     assert.equal(res.status, 200);
     const html = await res.text();
     assertPageBasics(html, 'Study groups · Study Groups');
@@ -56,8 +68,39 @@ describe('pages over HTTP', { skip: skipDb }, () => {
     }
   });
 
+  test('the groups page has the shared header, a course filter and a create-group form', async () => {
+    const html = await (await request(app.base, '/groups', { cookie })).text();
+    assertHeader(html, '/groups');
+    for (const id of ['course-filter', 'create-form', 'create-course', 'create-name', 'create-private']) {
+      assert.match(html, new RegExp(`id="${id}"`), id);
+    }
+  });
+
+  test('GET /groups/:id serves the group page with its states, owner tools and the shared header', async () => {
+    const res = await request(app.base, '/groups/1', { cookie });
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type'), /text\/html/);
+    const html = await res.text();
+    assertPageBasics(html, 'Group · Study Groups');
+    assertHeader(html, null);
+    for (const id of ['loading', 'error', 'group', 'sessions-empty', 'sessions', 'edit-form', 'delete-group', 'requests', 'schedule-form', 'leave']) {
+      assert.match(html, new RegExp(`id="${id}"`), id);
+    }
+  });
+
+  test('GET /sessions serves the upcoming sessions page with its four states and the shared header', async () => {
+    const res = await request(app.base, '/sessions', { cookie });
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assertPageBasics(html, 'My sessions · Study Groups');
+    assertHeader(html, '/sessions');
+    for (const id of ['loading', 'empty', 'error', 'sessions']) {
+      assert.match(html, new RegExp(`id="${id}"`), id);
+    }
+  });
+
   test('the stylesheets and scripts are served from /css and /js', async () => {
-    for (const pathname of ['/css/tokens.css', '/css/app.css', '/js/api.js', '/js/login.js', '/js/groups.js']) {
+    for (const pathname of ['/css/tokens.css', '/css/app.css', '/js/api.js', '/js/common.js', '/js/login.js', '/js/groups.js', '/js/group.js', '/js/sessions.js']) {
       assert.equal((await request(app.base, pathname)).status, 200, pathname);
     }
   });

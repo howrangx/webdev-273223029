@@ -35,7 +35,7 @@ describe('groups over HTTP', { skip: skipDb }, () => {
     const expired = await request(app.base, '/api/groups', { cookie: 'sid=not-a-real-session' });
     assert.equal(expired.status, 401);
 
-    for (const pathname of ['/groups.html', '/login.html']) {
+    for (const pathname of ['/groups.html', '/login.html', '/group.html', '/sessions.html']) {
       assert.equal((await request(app.base, pathname)).status, 404, pathname);
     }
   });

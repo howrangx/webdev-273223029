@@ -36,4 +36,6 @@ async function callApi(method, url, body) {
 window.api = {
   get: (url) => callApi('GET', url),
   post: (url, body) => callApi('POST', url, body),
+  patch: (url, body) => callApi('PATCH', url, body),
+  delete: (url) => callApi('DELETE', url),
 };

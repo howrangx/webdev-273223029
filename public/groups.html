@@ -7,11 +7,16 @@
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/app.css">
   <script src="/js/api.js" defer></script>
+  <script src="/js/common.js" defer></script>
   <script src="/js/groups.js" defer></script>
 </head>
 <body>
   <header class="topbar">
-    <span class="brand">Study Groups</span>
+    <a class="brand" href="/groups">Study Groups</a>
+    <nav class="topnav" aria-label="Main">
+      <a href="/groups" aria-current="page">Groups</a>
+      <a href="/sessions">My sessions</a>
+    </nav>
     <div class="topbar-user">
       <span class="topbar-email" id="user-email"></span>
       <button type="button" class="button button-quiet" id="sign-out" data-busy-label="Signing out…">Sign out</button>
@@ -21,8 +26,37 @@
   <main class="page">
     <div class="page-head">
       <h1>Study groups</h1>
-      <p class="lead">Every study group, with its course and how many members it has.</p>
+      <p class="lead">Find a group for your course and join it, or start your own.</p>
       <p class="message message-error" id="signout-error" role="alert"></p>
+    </div>
+
+    <details class="panel" id="create-panel">
+      <summary>Create a group</summary>
+      <form class="form" id="create-form">
+        <div class="field">
+          <label for="create-course">Course</label>
+          <select id="create-course" name="courseId" required></select>
+        </div>
+        <div class="field">
+          <label for="create-name">Group name</label>
+          <input id="create-name" name="name" type="text" maxlength="80" required>
+        </div>
+        <div class="check">
+          <input id="create-private" name="isPrivate" type="checkbox">
+          <label for="create-private">Private: students ask to join and you approve them</label>
+        </div>
+        <p class="message" id="create-message" role="status"></p>
+        <button type="submit" class="button" data-busy-label="Creating…">Create group</button>
+      </form>
+    </details>
+
+    <div class="toolbar">
+      <div class="field">
+        <label for="course-filter">Show groups of</label>
+        <select id="course-filter">
+          <option value="">All courses</option>
+        </select>
+      </div>
     </div>
 
     <p class="visually-hidden" id="list-status" role="status"></p>
@@ -35,7 +69,7 @@
 
     <div class="state" id="empty" hidden>
       <h2>No study groups yet</h2>
-      <p>Groups show up here as soon as someone creates one for a course. Check back soon.</p>
+      <p id="empty-text">Groups show up here as soon as someone creates one. Start the first one with "Create a group" above.</p>
     </div>
 
     <div class="state message-error" id="error" role="alert" hidden>

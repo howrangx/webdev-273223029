@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Group · Study Groups</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/api.js" defer></script>
+  <script src="/js/common.js" defer></script>
+  <script src="/js/group.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/groups">Study Groups</a>
+    <nav class="topnav" aria-label="Main">
+      <a href="/groups">Groups</a>
+      <a href="/sessions">My sessions</a>
+    </nav>
+    <div class="topbar-user">
+      <span class="topbar-email" id="user-email"></span>
+      <button type="button" class="button button-quiet" id="sign-out" data-busy-label="Signing out…">Sign out</button>
+    </div>
+  </header>
+
+  <main class="page">
+    <p class="message message-error" id="signout-error" role="alert"></p>
+    <p class="visually-hidden" id="page-status" role="status"></p>
+
+    <div class="stack" id="loading" aria-hidden="true">
+      <div class="card skeleton"><div class="skeleton-line wide"></div><div class="skeleton-line narrow"></div></div>
+      <div class="card skeleton"><div class="skeleton-line wide"></div><div class="skeleton-line narrow"></div></div>
+    </div>
+
+    <div class="state message-error" id="error" role="alert" hidden>
+      <h2>The group could not be loaded</h2>
+      <p id="error-text"></p>
+      <div class="actions">
+        <button type="button" class="button" id="retry">Try again</button>
+        <a class="button button-quiet" href="/groups">Back to all groups</a>
+      </div>
+    </div>
+
+    <div class="stack" id="group" hidden>
+      <div class="page-head">
+        <p class="course" id="group-course"></p>
+        <h1 id="group-name"></h1>
+        <p class="lead" id="group-meta"></p>
+      </div>
+
+      <section class="panel" id="membership-panel" aria-labelledby="membership-title">
+        <h2 id="membership-title">Your membership</h2>
+        <p id="membership-text"></p>
+        <p class="message" id="membership-message" role="status"></p>
+        <div class="actions">
+          <button type="button" class="button button-quiet" id="leave" data-busy-label="Leaving…" hidden>Leave group</button>
+          <a class="button button-quiet" id="to-groups" href="/groups" hidden>Find it in the groups list</a>
+        </div>
+      </section>
+
+      <section class="panel" id="owner-panel" aria-labelledby="owner-title" hidden>
+        <h2 id="owner-title">Edit group</h2>
+        <form class="form" id="edit-form">
+          <div class="field">
+            <label for="edit-name">Group name</label>
+            <input id="edit-name" name="name" type="text" maxlength="80" required>
+          </div>
+          <div class="check">
+            <input id="edit-private" name="isPrivate" type="checkbox">
+            <label for="edit-private">Private: students ask to join and you approve them</label>
+          </div>
+          <p class="message" id="edit-message" role="status"></p>
+          <div class="actions">
+            <button type="submit" class="button" data-busy-label="Saving…">Save changes</button>
+            <button type="button" class="button button-danger" id="delete-group" data-busy-label="Deleting…">Delete group</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel" id="requests-panel" aria-labelledby="requests-title" hidden>
+        <h2 id="requests-title">Join requests</h2>
+        <p class="message" id="requests-message" role="status"></p>
+        <p class="hint" id="requests-empty">Nobody is waiting to join. Requests to a private group show up here.</p>
+        <ul class="item-list" id="requests" aria-labelledby="requests-title"></ul>
+      </section>
+
+      <section class="panel" id="sessions-panel" aria-labelledby="sessions-title">
+        <h2 id="sessions-title">Sessions</h2>
+        <p class="hint" id="sessions-hidden" hidden>Only approved members see this group's sessions.</p>
+
+        <form class="form" id="schedule-form" hidden>
+          <h3>Schedule a session</h3>
+          <div class="field">
+            <label for="schedule-title">Title</label>
+            <input id="schedule-title" name="title" type="text" maxlength="120" required>
+          </div>
+          <div class="field">
+            <label for="schedule-starts">Date and time</label>
+            <input id="schedule-starts" name="startsAt" type="datetime-local" required>
+          </div>
+          <div class="field">
+            <label for="schedule-place">Place</label>
+            <input id="schedule-place" name="place" type="text" maxlength="120" required>
+          </div>
+          <p class="message" id="schedule-message" role="status"></p>
+          <button type="submit" class="button" data-busy-label="Scheduling…">Schedule session</button>
+        </form>
+
+        <p class="message" id="sessions-message" role="status"></p>
+        <div class="state" id="sessions-empty" hidden>
+          <h3>No sessions scheduled yet</h3>
+          <p id="sessions-empty-text">The owner adds sessions here with a date, time and place.</p>
+        </div>
+        <ul class="item-list" id="sessions" aria-labelledby="sessions-title"></ul>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
