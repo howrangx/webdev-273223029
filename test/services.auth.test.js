@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const bcrypt = require('bcryptjs');
 const { createTestDb, skipDb } = require('./helpers/testDb');
 const auth = require('../src/services/auth');
+const users = require('../src/data/users');
 const { AppError } = require('../src/services/errors');
 
 const PASSWORD = 'correct horse battery';
@@ -100,6 +101,27 @@ describe('auth service', { skip: skipDb }, () => {
     await rejectsWith(auth.signIn(db.pool, { email: 'nobody@example.invalid', password: PASSWORD }), 401, 'Wrong e-mail or password');
     assert.equal(auth.WRONG_CREDENTIALS, 'Wrong e-mail or password');
     assert.equal(await count('auth_sessions'), sessions);
+  });
+
+  test('an account made with Google, which has no password, gets "Wrong e-mail or password" from a password sign-in', async (t) => {
+    await users.insertGoogleUser(db.pool, { email: 'gia@example.invalid', sub: 'sub-gia' });
+    const sessions = await count('auth_sessions');
+    const compare = t.mock.method(bcrypt, 'compare');
+    await rejectsWith(auth.signIn(db.pool, { email: 'gia@example.invalid', password: PASSWORD }), 401, 'Wrong e-mail or password');
+    // The dummy hash is still compared, so the answer takes as long as for any other wrong password.
+    assert.equal(compare.mock.callCount(), 1);
+    assert.match(compare.mock.calls[0].arguments[1], /^\$2b\$12\$/);
+    assert.equal(await count('auth_sessions'), sessions);
+  });
+
+  test('a password sign-in records password_signed_in_at, and a wrong password does not', async () => {
+    await users.upsertUserPassword(db.pool, { email: 'hap@example.invalid', passwordHash: await auth.hashPassword(PASSWORD) });
+    const signedInAt = async () => (await users.findUserByEmail(db.pool, 'hap@example.invalid')).passwordSignedInAt;
+
+    await rejectsWith(auth.signIn(db.pool, { email: 'hap@example.invalid', password: 'wrong password' }), 401, 'Wrong e-mail or password');
+    assert.equal(await signedInAt(), null);
+    await auth.signIn(db.pool, { email: 'hap@example.invalid', password: PASSWORD });
+    assert.ok(await signedInAt() instanceof Date);
   });
 
   test('signIn refuses a missing e-mail or password with 400', async () => {

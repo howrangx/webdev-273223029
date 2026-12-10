@@ -58,17 +58,20 @@ async function signUp(pool, { email, password } = {}) {
   return startSession(pool, user);
 }
 
-// Checks an e-mail and password and starts a session; one message for every wrong combination.
+// Checks an e-mail and password, records the password sign-in and starts a session; one message for every wrong combination.
 async function signIn(pool, { email, password } = {}) {
   const address = normalizeEmail(email);
   if (!address || typeof password !== 'string' || !password) {
     throw new AppError(400, 'Enter your e-mail and password.');
   }
   const found = await users.findUserByEmail(pool, address);
-  const matches = await bcrypt.compare(password, found ? found.passwordHash : DUMMY_HASH);
-  if (!found || !matches) {
+  // An account made with Google has no hash, so it is compared like an unknown e-mail.
+  const hash = found && found.passwordHash;
+  const matches = await bcrypt.compare(password, hash || DUMMY_HASH);
+  if (!hash || !matches) {
     throw new AppError(401, WRONG_CREDENTIALS);
   }
+  await users.markPasswordSignIn(pool, found.id);
   return startSession(pool, { id: found.id, email: found.email });
 }
 
@@ -88,4 +91,6 @@ async function userForToken(pool, token) {
   return authSessions.findUserBySessionHash(pool, hashToken(token));
 }
 
-module.exports = { signUp, signIn, signOut, userForToken, hashPassword, hashToken, SESSION_DAYS, WRONG_CREDENTIALS };
+module.exports = {
+  signUp, signIn, signOut, userForToken, startSession, normalizeEmail, hashPassword, hashToken, SESSION_DAYS, WRONG_CREDENTIALS,
+};
