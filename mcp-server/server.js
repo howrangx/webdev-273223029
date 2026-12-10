@@ -1,6 +1,9 @@
 const readline = require('node:readline');
 const fs = require('node:fs');
 const path = require('node:path');
+const { createPool } = require('../src/data/db');
+const { modelClientFromEnv } = require('../src/clients/gemini');
+const { projectToolList, isProjectTool, callTool } = require('./tools');
 
 // Loaded once at startup; __dirname makes the path work from any folder.
 const lectures = JSON.parse(fs.readFileSync(path.join(__dirname, 'lectures.json'), 'utf8'));
@@ -77,72 +80,99 @@ function searchLectures(id, args) {
   return textResult(id, text, false);
 }
 
-function handle(msg) {
-  if (msg.method === 'initialize') {
-    return {
-      jsonrpc: '2.0',
-      id: msg.id,
-      result: {
-        protocolVersion: msg.params?.protocolVersion || '2025-11-25',
-        capabilities: { tools: {} },
-        serverInfo: { name: 'lectures', version: '0.1.0' },
-      },
-    };
-  }
+// Builds the async message handler; project tools reach the database through getPool and act as the token's user.
+function createHandler({ getPool, modelClient = null, token }) {
+  const allTools = [...tools, ...projectToolList()];
 
-  // Notifications have no id and get no reply.
-  if (msg.method === 'notifications/initialized') {
-    return null;
-  }
-
-  if (msg.method === 'tools/list') {
-    return { jsonrpc: '2.0', id: msg.id, result: { tools } };
-  }
-
-  if (msg.method === 'tools/call') {
-    const name = msg.params?.name;
-    const args = msg.params?.arguments || {};
-
-    if (typeof name !== 'string') {
-      return errorReply(msg.id, -32602, 'Invalid params: tools/call requires params.name');
+  // Answers one protocol message, or returns null when it needs no reply.
+  return async function handle(msg) {
+    if (msg.method === 'initialize') {
+      return {
+        jsonrpc: '2.0',
+        id: msg.id,
+        result: {
+          protocolVersion: msg.params?.protocolVersion || '2025-11-25',
+          capabilities: { tools: {} },
+          serverInfo: { name: 'lectures', version: '0.1.0' },
+        },
+      };
     }
 
-    if (name === 'find_lecture') return findLecture(msg.id, args);
-    if (name === 'search_lectures') return searchLectures(msg.id, args);
+    // Notifications have no id and get no reply.
+    if (msg.method === 'notifications/initialized') {
+      return null;
+    }
 
-    return errorReply(msg.id, -32602, `Unknown tool: ${name}`);
-  }
+    if (msg.method === 'tools/list') {
+      return { jsonrpc: '2.0', id: msg.id, result: { tools: allTools } };
+    }
 
-  // Any other request (has an id) is an unknown method.
-  if (msg.id !== undefined) {
-    return errorReply(msg.id, -32601, `Unknown method: ${msg.method}`);
-  }
+    if (msg.method === 'tools/call') {
+      const name = msg.params?.name;
+      const args = msg.params?.arguments || {};
 
-  return null;
+      if (typeof name !== 'string') {
+        return errorReply(msg.id, -32602, 'Invalid params: tools/call requires params.name');
+      }
+
+      if (name === 'find_lecture') return findLecture(msg.id, args);
+      if (name === 'search_lectures') return searchLectures(msg.id, args);
+      if (isProjectTool(name)) {
+        const { text, isError } = await callTool(name, args, { getPool, modelClient, token });
+        return textResult(msg.id, text, isError);
+      }
+
+      return errorReply(msg.id, -32602, `Unknown tool: ${name}`);
+    }
+
+    // Any other request (has an id) is an unknown method.
+    if (msg.id !== undefined) {
+      return errorReply(msg.id, -32601, `Unknown method: ${msg.method}`);
+    }
+
+    return null;
+  };
 }
 
-const lines = readline.createInterface({ input: process.stdin });
+// Reads protocol messages from stdin and writes replies to stdout, acting as the user whose session id is in MCP_TOKEN.
+function main() {
+  let pool;
+  // Creates the pool on the first project tool call, so the lecture tools work without DATABASE_URL.
+  const getPool = () => (pool ??= createPool({ connectionString: process.env.DATABASE_URL }));
+  const handle = createHandler({ getPool, modelClient: modelClientFromEnv(), token: process.env.MCP_TOKEN });
+  const lines = readline.createInterface({ input: process.stdin });
 
-// stdout is reserved for protocol messages, so logs go to stderr.
-lines.on('line', (line) => {
-  console.error('got: ' + line);
-
-  let msg;
-  try {
-    msg = JSON.parse(line);
-  } catch {
-    send(errorReply(null, -32700, 'Parse error'));
-    return;
-  }
+  // stdout is reserved for protocol messages, so logs go to stderr, and only the method and id: arguments can hold personal data.
+  lines.on('line', async (line) => {
+    let msg;
+    try {
+      msg = JSON.parse(line);
+    } catch {
+      console.error('got: unparsable line');
+      send(errorReply(null, -32700, 'Parse error'));
+      return;
+    }
+    console.error(`got: ${msg?.method} id=${msg?.id}`);
 
     let reply;
-  try {
-    reply = handle(msg);
-  } catch (error) {
-    // Details stay on stderr for the developer; the client only learns that it failed.
-    console.error(error);
-    reply = msg?.id === undefined ? null : errorReply(msg.id, -32603, 'Internal error');
-  }
+    try {
+      reply = await handle(msg);
+    } catch (error) {
+      // Details stay on stderr for the developer; the client only learns that it failed.
+      console.error(error);
+      reply = msg?.id === undefined ? null : errorReply(msg.id, -32603, 'Internal error');
+    }
 
-  if (reply) send(reply);
-});
+    if (reply) send(reply);
+  });
+
+  lines.on('close', () => {
+    if (pool) pool.end();
+  });
+}
+
+if (require.main === module) {
+  main();
+}
+
+module.exports = { createHandler };

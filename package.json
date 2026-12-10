@@ -11,7 +11,7 @@
     "test": "node --env-file-if-exists=.env --test \"test/**/*.test.js\"",
     "coverage": "node --env-file-if-exists=.env --test --experimental-test-coverage --test-coverage-include=\"src/services/**\" --test-coverage-exclude=\"test/**\" --test-coverage-exclude=\"scripts/**\" --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 \"test/**/*.test.js\" && node --env-file-if-exists=.env --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-exclude=\"test/**\" --test-coverage-exclude=\"scripts/**\" --test-coverage-lines=80 \"test/**/*.test.js\"",
     "seed": "node --env-file-if-exists=.env scripts/seed.js",
-    "mcp": "node mcp-server/server.js"
+    "mcp": "node --env-file-if-exists=.env mcp-server/server.js"
   },
   "repository": {
     "type": "git",
