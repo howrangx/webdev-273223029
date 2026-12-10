@@ -57,6 +57,7 @@ Study groups.
      A description shorter than 20 characters is not a description. -->
 | Tool | What it does | Who may call it |
 | --- | --- | --- |
+| `list_groups` | Lists the study groups, optionally of one course, with course, privacy and number of approved members | the token's user |
 | `my_groups` | Lists the groups the token's user belongs to, with each group's course and whether they are the owner | the token's user |
 | `upcoming_sessions` | Lists future sessions from the groups where the token's user is an approved member, ordered by date | the token's user |
 | `join_group` | Joins an open group at once, or sends a join request to a private group, with the same rules and messages as the Join button | the token's user |
@@ -109,6 +110,7 @@ Plain HTML, CSS and JavaScript served by Express, with design tokens as CSS cust
 | AC-8 | `test/http.sessions.test.js`: AC-8 the upcoming sessions page shows only future sessions from groups where the student is approved, ordered by date. `test/services.sessions.test.js`: AC-8 upcoming sessions are only future ones, only from groups where the student is approved, ordered by date |
 | AC-9 | `test/http.sessions.test.js`: AC-9 after the owner pastes notes, the session shows a summary of at most two lines and exactly three tags from the list. `test/services.sessions.test.js`: the same title at the service layer. `test/services.summary.test.js`: AC-9 a valid answer gives a summary of at most two lines and three tags from the list, with the invalid answers (non-JSON, three lines, too long, two tags, a tag not in the list, duplicate tags) giving no summary |
 | AC-10 | `test/http.sessions.test.js`: AC-10 with no model key set, the pasted notes are saved and shown without a summary, marked unavailable. `test/http.sessions.test.js`: AC-10 when the model times out, the pasted notes are saved and shown without a summary, marked unavailable. `test/services.sessions.test.js`: AC-10 with no model key set, the pasted notes are saved and shown without a summary, marked unavailable; AC-10 when the model times out, the pasted notes are saved and shown without a summary, and an old summary is cleared. `test/clients.gemini.test.js`: the timeout, 429, 500 and empty-answer errors the fallback relies on |
+| AC-11 | `test/mcp.test.js`: AC-11 the MCP tool join_group on a private group creates one pending row like the Join button, and a second call gets the API's 409 message with still one row |
 | AC-12 | `test/http.groups.test.js`: AC-12 a member who leaves gets 204, no longer sees the group's sessions on the upcoming page, and their row is gone. `test/services.memberships.test.js`: AC-12 a member who leaves no longer sees the group's sessions on the upcoming page, and their row is gone |
 | AC-13 | `test/http.groups.test.js`: AC-13 /groups without a session redirects to /login and GET /api/groups answers 401 |
 | AC-14 | `test/seed.test.js`: AC-14 after signing in with a seeded account, /groups shows the seeded groups with name, course and approved member count |
