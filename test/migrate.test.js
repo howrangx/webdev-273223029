@@ -7,9 +7,10 @@ const { createTestDb, skipDb } = require('./helpers/testDb');
 const { migrate } = require('../src/data/migrate');
 const { createPool } = require('../src/data/db');
 
-// PostgreSQL error codes for a unique violation and a check violation.
+// PostgreSQL error codes for a unique violation, a check violation and a not-null violation.
 const UNIQUE_VIOLATION = { code: '23505' };
 const CHECK_VIOLATION = { code: '23514' };
+const NOT_NULL_VIOLATION = { code: '23502' };
 
 describe('migration runner', { skip: skipDb }, () => {
   let db;
@@ -22,17 +23,31 @@ describe('migration runner', { skip: skipDb }, () => {
     if (db) await db.drop();
   });
 
-  test('records 001_initial_schema.sql, 002_study_sessions.sql and 003_session_notes.sql and creates their tables', async () => {
+  test('records 001_initial_schema.sql to 004_google_sign_in.sql and creates their tables', async () => {
     const recorded = await db.pool.query('SELECT filename FROM schema_migrations ORDER BY filename');
     assert.deepEqual(recorded.rows.map((row) => row.filename),
-      ['001_initial_schema.sql', '002_study_sessions.sql', '003_session_notes.sql']);
+      ['001_initial_schema.sql', '002_study_sessions.sql', '003_session_notes.sql', '004_google_sign_in.sql']);
 
     const tables = await db.pool.query(
       'SELECT table_name FROM information_schema.tables WHERE table_schema = $1 ORDER BY table_name',
       [db.schema],
     );
     assert.deepEqual(tables.rows.map((row) => row.table_name),
-      ['auth_sessions', 'courses', 'memberships', 'schema_migrations', 'study_groups', 'study_sessions', 'users']);
+      ['auth_sessions', 'courses', 'memberships', 'oauth_states', 'schema_migrations', 'study_groups', 'study_sessions', 'users']);
+  });
+
+  test('users accept a missing password hash, and a Google account id belongs to one user only', async () => {
+    await db.pool.query("INSERT INTO users (email, google_sub) VALUES ('g1@example.invalid', 'sub-1')");
+    const { rows } = await db.pool.query("SELECT password_hash, password_signed_in_at FROM users WHERE email = 'g1@example.invalid'");
+    assert.deepEqual(rows, [{ password_hash: null, password_signed_in_at: null }]);
+    await assert.rejects(db.pool.query("INSERT INTO users (email, google_sub) VALUES ('g2@example.invalid', 'sub-1')"), UNIQUE_VIOLATION);
+  });
+
+  test('oauth_states needs a code verifier and an expiry, and holds each state once', async () => {
+    await db.pool.query("INSERT INTO oauth_states (state, code_verifier, expires_at) VALUES ('s1', 'v', now())");
+    await assert.rejects(db.pool.query("INSERT INTO oauth_states (state, code_verifier, expires_at) VALUES ('s1', 'v', now())"), UNIQUE_VIOLATION);
+    await assert.rejects(db.pool.query("INSERT INTO oauth_states (state, expires_at) VALUES ('s2', now())"), NOT_NULL_VIOLATION);
+    await assert.rejects(db.pool.query("INSERT INTO oauth_states (state, code_verifier) VALUES ('s3', 'v')"), NOT_NULL_VIOLATION);
   });
 
   test('a second run applies nothing', async () => {

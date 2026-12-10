@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { createTestDb, skipDb } = require('./helpers/testDb');
 const users = require('../src/data/users');
 const authSessions = require('../src/data/authSessions');
+const oauthStates = require('../src/data/oauthStates');
 const groups = require('../src/data/groups');
 const memberships = require('../src/data/memberships');
 const studySessions = require('../src/data/studySessions');
@@ -25,7 +26,9 @@ describe('data layer', { skip: skipDb }, () => {
     assert.equal(created.email, 'ann@example.invalid');
 
     assert.equal(await users.insertUser(db.pool, { email: 'ann@example.invalid', passwordHash: 'h2' }), null);
-    assert.deepEqual(await users.findUserByEmail(db.pool, 'ann@example.invalid'), { ...created, passwordHash: 'h1' });
+    const found = await users.findUserByEmail(db.pool, 'ann@example.invalid');
+    assert.ok(found.passwordSignedInAt instanceof Date);
+    assert.deepEqual(found, { ...created, passwordHash: 'h1', googleSub: null, passwordSignedInAt: found.passwordSignedInAt });
     assert.equal(await users.findUserByEmail(db.pool, 'nobody@example.invalid'), null);
 
     const upserted = await users.upsertUserPassword(db.pool, { email: 'ann@example.invalid', passwordHash: 'h3' });
@@ -34,6 +37,63 @@ describe('data layer', { skip: skipDb }, () => {
 
     const fresh = await users.upsertUserPassword(db.pool, { email: 'ben@example.invalid', passwordHash: 'h4' });
     assert.notEqual(fresh.id, created.id);
+  });
+
+  test('users: insertUser records a password sign-in; markPasswordSignIn sets it on a user without one', async () => {
+    const created = await users.insertUser(db.pool, { email: 'pia@example.invalid', passwordHash: 'h' });
+    const signedIn = (await users.findUserByEmail(db.pool, 'pia@example.invalid')).passwordSignedInAt;
+    // The database clock sets the time, so it is compared loosely with this machine's clock.
+    assert.ok(Math.abs(signedIn.getTime() - Date.now()) < 5 * 60_000);
+
+    const seeded = await users.upsertUserPassword(db.pool, { email: 'quin@example.invalid', passwordHash: 'h' });
+    assert.equal((await users.findUserByEmail(db.pool, 'quin@example.invalid')).passwordSignedInAt, null);
+    await users.markPasswordSignIn(db.pool, seeded.id);
+    assert.ok((await users.findUserByEmail(db.pool, 'quin@example.invalid')).passwordSignedInAt instanceof Date);
+    assert.notEqual(seeded.id, created.id);
+  });
+
+  test('users: a Google user has no password, is found by its sub, and a taken e-mail or sub returns null', async () => {
+    const google = await users.insertGoogleUser(db.pool, { email: 'ray@example.invalid', sub: 'sub-ray' });
+    assert.equal(typeof google.id, 'number');
+    assert.equal(google.email, 'ray@example.invalid');
+    assert.deepEqual(await users.findUserByEmail(db.pool, 'ray@example.invalid'),
+      { ...google, passwordHash: null, googleSub: 'sub-ray', passwordSignedInAt: null });
+    assert.deepEqual(await users.findUserByGoogleSub(db.pool, 'sub-ray'), google);
+    assert.equal(await users.findUserByGoogleSub(db.pool, 'sub-nobody'), null);
+
+    assert.equal(await users.insertGoogleUser(db.pool, { email: 'ray@example.invalid', sub: 'sub-other' }), null);
+    assert.equal(await users.insertGoogleUser(db.pool, { email: 'other@example.invalid', sub: 'sub-ray' }), null);
+    assert.equal(await users.findUserByEmail(db.pool, 'other@example.invalid'), null);
+  });
+
+  test('users: linkGoogleSub links a user once and never replaces an existing link', async () => {
+    const user = await users.insertUser(db.pool, { email: 'sam@example.invalid', passwordHash: 'h' });
+    assert.deepEqual(await users.linkGoogleSub(db.pool, { userId: user.id, sub: 'sub-sam' }), user);
+    assert.deepEqual(await users.findUserByGoogleSub(db.pool, 'sub-sam'), user);
+
+    assert.equal(await users.linkGoogleSub(db.pool, { userId: user.id, sub: 'sub-intruder' }), null);
+    assert.equal((await users.findUserByEmail(db.pool, 'sam@example.invalid')).googleSub, 'sub-sam');
+    assert.equal(await users.findUserByGoogleSub(db.pool, 'sub-intruder'), null);
+    assert.equal(await users.linkGoogleSub(db.pool, { userId: 999_999_999, sub: 'sub-ghost' }), null);
+  });
+
+  test('oauth states: taken once, an expired one is refused and gone, and inserting removes expired rows', async () => {
+    const future = new Date(Date.now() + 60_000);
+    const past = new Date(Date.now() - 60_000);
+    await oauthStates.insertState(db.pool, { state: 'live', codeVerifier: 'v-live', expiresAt: future });
+    await oauthStates.insertState(db.pool, { state: 'old', codeVerifier: 'v-old', expiresAt: past });
+
+    assert.deepEqual(await oauthStates.takeState(db.pool, 'live'), { codeVerifier: 'v-live' });
+    assert.equal(await oauthStates.takeState(db.pool, 'live'), null);
+    assert.equal(await oauthStates.takeState(db.pool, 'old'), null);
+    assert.equal(await oauthStates.takeState(db.pool, 'missing'), null);
+    const left = await db.pool.query("SELECT count(*)::int AS n FROM oauth_states WHERE state IN ('live', 'old')");
+    assert.equal(left.rows[0].n, 0);
+
+    await oauthStates.insertState(db.pool, { state: 'stale', codeVerifier: 'v', expiresAt: past });
+    await oauthStates.insertState(db.pool, { state: 'fresh', codeVerifier: 'v', expiresAt: future });
+    const { rows } = await db.pool.query('SELECT state FROM oauth_states ORDER BY state');
+    assert.deepEqual(rows.map((row) => row.state), ['fresh']);
   });
 
   test('auth sessions: found while valid, not found once expired or deleted', async () => {
