@@ -2,6 +2,8 @@ const users = require('../../src/data/users');
 const groups = require('../../src/data/groups');
 const memberships = require('../../src/data/memberships');
 const studySessions = require('../../src/data/studySessions');
+const authSessions = require('../../src/data/authSessions');
+const { hashToken } = require('../../src/services/auth');
 
 const HOUR = 60 * 60 * 1000;
 let counter = 0;
@@ -47,4 +49,12 @@ async function membershipRows(pool, groupId) {
   return rows.map((row) => ({ userId: Number(row.user_id), status: row.status }));
 }
 
-module.exports = { makeUser, makeCourse, makeGroup, addMember, addSession, inHours, membershipRows };
+// Starts a sign-in session for a user that ends hours from now, negative for an expired one; returns its session id.
+async function makeToken(pool, userId, { hours = 24 } = {}) {
+  counter += 1;
+  const token = `test-token-${counter}-${Date.now()}`;
+  await authSessions.insertSession(pool, { tokenHash: hashToken(token), userId, expiresAt: new Date(Date.now() + hours * HOUR) });
+  return token;
+}
+
+module.exports = { makeUser, makeCourse, makeGroup, addMember, addSession, inHours, membershipRows, makeToken };
