@@ -37,8 +37,8 @@ function page(file) {
   };
 }
 
-// Builds the Express app on a database pool and an optional model client; the cookie is Secure when the public URL is https.
-function createApp({ pool, modelClient = null, publicBaseUrl = process.env.PUBLIC_BASE_URL }) {
+// Builds the Express app on a database pool and optional model and Google clients; the cookies are Secure when the public URL is https.
+function createApp({ pool, modelClient = null, googleClient = null, publicBaseUrl = process.env.PUBLIC_BASE_URL }) {
   const secureCookie = typeof publicBaseUrl === 'string' && publicBaseUrl.startsWith('https');
   const app = express();
 
@@ -53,7 +53,7 @@ function createApp({ pool, modelClient = null, publicBaseUrl = process.env.PUBLI
   app.use(express.json());
   app.use(loadUser(pool));
 
-  app.use(authRoutes({ pool, secureCookie }));
+  app.use(authRoutes({ pool, secureCookie, googleClient }));
   app.use(groupRoutes({ pool }));
   app.use(sessionRoutes({ pool, modelClient }));
 

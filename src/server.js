@@ -2,6 +2,7 @@ const { createPool } = require('./data/db');
 const { migrate } = require('./data/migrate');
 const { createApp } = require('./app');
 const { modelClientFromEnv } = require('./clients/gemini');
+const { googleClientFromEnv } = require('./clients/google');
 
 // Connects to DATABASE_URL, applies pending migrations, then serves the app on PORT.
 async function main() {
@@ -12,8 +13,10 @@ async function main() {
   }
   const modelClient = modelClientFromEnv();
   console.log(modelClient ? 'Model summaries are on.' : 'Model summaries are off: no model key is set.');
+  const googleClient = googleClientFromEnv();
+  console.log(googleClient ? 'Sign in with Google is on.' : 'Sign in with Google is off: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET or PUBLIC_BASE_URL is not set.');
   const port = Number(process.env.PORT) || 3000;
-  createApp({ pool, modelClient }).listen(port, () => {
+  createApp({ pool, modelClient, googleClient }).listen(port, () => {
     console.log(`Listening on http://localhost:${port}`);
   });
 }
