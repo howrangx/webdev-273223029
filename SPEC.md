@@ -48,7 +48,9 @@ Study groups.
 <!-- Local sign-in plus at least one provider. Say how an account signing in both ways stays one account. -->
 - Local: e-mail and password; the password is stored only as a bcrypt hash, and a wrong e-mail or password gets one message that does not say which was wrong.
 - Provider: Sign in with Google, the authorization-code flow on the server, with a `state` value checked on the callback.
-- Linking: a returning Google user is matched on Google's account id; a first Google sign-in links to an existing account with the same e-mail only when Google marks that address as verified, and an unverified address is never linked.
+- Linking: a returning Google user is matched on Google's account id (`sub`), never on e-mail. A first Google sign-in links to an existing account with the same e-mail only when Google marks the address as verified and that account has signed in with its password at least once; otherwise the sign-in is refused and no account changes. An address Google has not verified is always refused.
+- Flow: the authorization-code flow on the server with `state` and PKCE (S256). The state and the verifier stay on the server for 10 minutes and work once. The client secret and the code exchange never reach the browser. The `id_token` comes straight from Google's token endpoint over TLS, so the server checks its issuer, audience and expiry instead of its signature.
+- Data: Google sends us the account id and the e-mail address; we send Google nothing about the user.
 - Session: a random session id in an httpOnly, Secure, SameSite=Lax cookie, the same for both ways of signing in.
 
 ## MCP tools
@@ -115,6 +117,9 @@ Mismatch
 - [AC-14] After signing in with a seeded account, `/groups` shows the seeded groups, each with its name, course and number of approved members.
 - [AC-15] Deleting one group row in the database and reloading `/groups` removes that group from the screen.
 - [AC-16] Signing in with a wrong password shows "Wrong e-mail or password", and no session cookie is set.
+
+### Slice 4: Google sign-in
+- [AC-17] Signing in with Google with an address Google has not verified is refused with "Google has not verified this e-mail address.", no session cookie is set, and no `users` row is created or changed.
 
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
