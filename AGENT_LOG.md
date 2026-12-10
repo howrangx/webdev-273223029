@@ -71,6 +71,15 @@ One entry per agent session, newest at the bottom. Be honest: what went wrong is
 - Went wrong: the first live `join_group` on Exam Prep Crew answered 409 instead of "Request sent", because the seed already gives the member a pending request there, so the request the owner saw was the seed's. I declined it as the owner, joined again through MCP, got "Request sent", and the owner's page showed the new request.
 - Changed by hand: nothing in the code.
 
+## 2026-12-10 · Step 5: Sign in with Google
+- Goal: let a student sign in with Google next to the password, end both ways in the same session, and link a Google sign-in to an existing account only when Google has verified the address and the account has signed in with its password (requirements 8 and 9, AC-2, AC-17).
+- Delegated: wrote the Auth rules and AC-17 in SPEC.md myself, then gave Claude Code (Opus 5.5) a plan-mode prompt with the flow, the claim checks, the linking rules and the test rules, and approved each edit layer by layer.
+- Plan: layer 1 migration 004 (nullable `password_hash`, `google_sub`, `password_signed_in_at`, `oauth_states`) and data functions; layer 2 `src/clients/google.js` for the auth URL and the code exchange, checking `iss`, `aud` and `exp` of the `id_token`; layer 3 `src/services/googleAuth.js` with state, PKCE S256 and the linking rules, and `startSession` shared with the password sign-in; layer 4 the start and callback routes with an `oauth_state` cookie; layer 5 the Google button and the error sentences on the sign-in page; layer 6 traceability and `.env.example`.
+- Changed in review: the race on a new account now answers "Google sign-in failed. Try again." instead of the password-first message, which was not true for that case; an unexpected error in the callback now logs the stack and redirects to the sign-in page with a readable sentence, instead of showing the browser a JSON 500. Accepted the agent's extra 409 for an account already linked to another Google account, and its AGENTS.md line about the sign-in client.
+- Checkpoints: checked in the plan that the state row is deleted when used, that an unverified e-mail is refused before any lookup, that linking needs `password_signed_in_at`, and that nothing is added to `package.json`; `npm test` after every layer and `npm run coverage` from layer 3 on; `node checks/ex3.mjs` at 18/18. Live in the codespace: the start request answered 302 to Google with `state`, `code_challenge` and `code_challenge_method=S256`, and an `oauth_state` cookie with `HttpOnly`, `SameSite=Lax`, `Path=/api/auth/google`, `Max-Age=600` and `Secure`; the callback answered 302 to `/groups` with the `sid` cookie; a password account then a Google sign-in with the same Gmail address left one `users` row with a password and a `google_sub`; a second Google sign-in opened the same account; a hand-made callback with `state=wrong` showed "This sign-in link has expired. Try again."; `error=access_denied` showed the cancelled message.
+- Went wrong: my first live test was in the wrong order. Google first created a Google-only account with no password, and signing up with a password afterwards was refused with "An account with this e-mail already exists.", which is correct but did not test AC-2. I deleted that row in the development database and repeated the test as password first, Google second. Google's account chooser had no Cancel button, so I tested the cancel path by opening the callback with `error=access_denied`, which is what Google sends.
+- Changed by hand: the Auth section and AC-17 in SPEC.md; the OAuth client and its redirect URI in the Google Cloud Console, in Testing mode with my address as the only test user; the `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` Codespaces secrets; deleted one test row in the development database.
+
 ## What the agent did that I did not ask for
 - Step 4: added a `makeToken()` helper to `test/helpers/fixtures.js`, because the fixture users cannot sign in; it also makes expired sessions for the tests.
 - Step 4: tested a signed-out session and a made-up `sid` cookie, not only a missing token.
@@ -81,4 +90,12 @@ One entry per agent session, newest at the bottom. Be honest: what went wrong is
 - Step 4: with the wrong token it told me how to get a new session id and said it would not change the secret itself.
 - Slice 3: changed two test expectations (the migration list and the AC-4 session shape); I checked that neither test checks less than before.
 - Slice 2: updated the expected values in `test/migrate.test.js` and `test/seed.test.js` for migration 002 and the new seed data.
+- Step 5: added a 409 for an account already linked to another Google account, and made `linkGoogleSub` change only a row whose `google_sub` is empty, so an existing link is never overwritten.
+- Step 5: a callback without a code gets the same "expired" answer as a bad state, instead of a failed exchange.
+- Step 5: `insertState` deletes expired rows first, so abandoned sign-ins do not pile up.
+- Step 5: the start route got the same handling for unexpected errors as the callback.
+- Step 5: the HTTP tests use the real Google client with a fake `fetch`, and check that the `code_challenge` in the URL is the SHA-256 of the verifier stored on the server.
+- Step 5: the sign-in page removes `?error=` from the address after showing the message, so a reload does not show it again.
+- Step 5: changed the expected values in `test/migrate.test.js` and `test/data.test.js` for migration 004 and the two new user fields; I checked that neither test checks less than before.
+- Step 5: added a line to AGENTS.md saying `src/clients/google.js` is the sign-in client, not the model provider; I accepted it.
 
