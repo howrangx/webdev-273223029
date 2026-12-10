@@ -126,6 +126,7 @@ Mismatch
 | Criterion | Test |
 | --- | --- |
 | AC-1 | `test/http.auth.test.js`: AC-1 a visitor signs up, signs out and signs in again with the same password; users holds a bcrypt hash. `test/services.auth.test.js`: AC-1 signUp stores a cost-12 bcrypt hash, never the password, and the same password signs in again |
+| AC-2 | `test/http.google.test.js`: AC-2 signing in with Google with the verified address of a password account opens that same account and adds no users row. `test/services.googleAuth.test.js`: AC-2 a verified Google address of a password account that has signed in opens that same account and adds no users row |
 | AC-3 | `test/http.groups.test.js`: AC-3 pressing Join on an open group answers "You joined this group" and adds one approved row. `test/services.memberships.test.js`: AC-3 joining an open group answers "You joined this group" and adds one approved row |
 | AC-4 | `test/http.groups.test.js`: AC-4 pressing Join on a private group answers "Request sent", adds one pending row, and the sessions stay hidden. `test/services.memberships.test.js`: AC-4 joining a private group answers "Request sent", adds one pending row, and keeps the sessions hidden. `test/services.groups.test.js`: AC-4 getGroup always shows the details, sessions only to approved members, and requests only to the owner |
 | AC-5 | `test/http.groups.test.js`: AC-5 the owner approves a pending request; another user gets 403 and the row is unchanged. `test/services.memberships.test.js`: AC-5 the owner approves a pending request; anyone else gets 403 and the row stays pending |
@@ -140,6 +141,7 @@ Mismatch
 | AC-14 | `test/seed.test.js`: AC-14 after signing in with a seeded account, /groups shows the seeded groups with name, course and approved member count |
 | AC-15 | `test/http.groups.test.js`: AC-15 deleting a group row removes that group from the groups list on the next load |
 | AC-16 | `test/http.auth.test.js`: AC-16 a wrong password shows "Wrong e-mail or password" and sets no cookie. `test/services.auth.test.js`: AC-16 a wrong password and an unknown e-mail get the same "Wrong e-mail or password" and start no session |
+| AC-17 | `test/http.google.test.js`: AC-17 signing in with Google with an unverified address lands on /login with the unverified error, sets no session cookie, and changes no users row. `test/services.googleAuth.test.js`: AC-17 an unverified Google address is refused with "Google has not verified this e-mail address." and no users row is created or changed |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->

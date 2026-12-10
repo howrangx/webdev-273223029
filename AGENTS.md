@@ -36,6 +36,7 @@ that talks to the database directly is a second, unguarded way into your data: n
 
 ## The model feature
 - The provider is named in exactly one file: `src/clients/gemini.js`. `src/services/summary.js` receives the client as a parameter.
+- `src/clients/google.js` is the Sign in with Google client, not the model provider; `src/services/googleAuth.js` receives it as a parameter.
 - The key comes from an environment variable and is never committed or logged.
 - Every call has a timeout and a deterministic fallback, so the app still works when the provider is down or rate-limited.
 - The model's output is re-checked against real data before anything is saved or shown.
