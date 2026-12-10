@@ -74,6 +74,25 @@ Plain HTML, CSS and JavaScript served by Express, with design tokens as CSS cust
 <!-- Exercise 3. One request traced through every layer, naming the file for each one,
      plus one place where your own code does not match this layering. -->
 
+One request traced through every layer: a student presses Join on a private group.
+
+Browser
+- View: `public/groups.html` and `groupCard()` in `public/js/groups.js`, which builds each group card with its Join button.
+- State: `join()` in `public/js/groups.js` marks the button busy, then shows the server's sentence and turns the button into "Requested"; a 401 sends the student to `/login`.
+- REST call: `window.api.post('/api/groups/2/join')` through `callApi()` in `public/js/api.js`, which always returns `{ ok, status, data, error }` with a readable sentence.
+
+Server
+- Route: `src/app.js` parses JSON and runs `loadUser` from `src/routes/session.js`, which turns the `sid` cookie into `req.user`; `requireUser` answers 401 without one. `POST /api/groups/:id/join` in `src/routes/groups.js` only calls the service and answers 201.
+- Service: `joinGroup()` in `src/services/memberships.js` loads the group (404 when it does not exist), chooses `pending` because the group is private, and turns a refused row into `AppError(409)`.
+- Data: `insertMembership()` in `src/data/memberships.js` runs one parameterised insert with `ON CONFLICT (user_id, group_id) DO NOTHING` and returns the new row or null.
+- Return shape: 201 with `{ status: 'pending', message: 'Request sent' }`; an `AppError` becomes `{ error }` with its status in `errorHandler()` in `src/app.js`.
+
+MCP
+- The `join_group` tool enters at the service layer, not at the route. `mcp-server/server.js` reads the JSON-RPC message, and `callTool()` in `mcp-server/tools.js` resolves `MCP_TOKEN` with `auth.userForToken()`, the same function `loadUser` uses, then calls the same `memberships.joinGroup()`. An `AppError` comes back as a tool result with `isError: true` and the same sentence the API returns.
+
+Mismatch
+- The rule "one membership per student per group" is not checked in the service. The unique constraint on `memberships (user_id, group_id)` enforces it in the database, and the service only turns the data layer's null into 409. Reason: checking first and then inserting would let two quick requests both pass the check; the constraint refuses the second insert even when both run at the same moment.
+
 ## Acceptance criteria
 <!-- Every criterion carries an id. A test proves it by naming that id in its title, for example
      test('AC-3 a booking that overlaps another is refused with 409', ...).
@@ -138,3 +157,4 @@ Plain HTML, CSS and JavaScript served by Express, with design tokens as CSS cust
 - The first live test always fell back: gemini-4-hydrogen thinks before answering, a one-word request took 8.3 s with curl, and a real summary exceeded the 10-second timeout. I set the thinking level to low (1.6 s for the same request) and raised the timeout to 20 seconds; the fallback itself worked as specified.
 - Parts the model marks as thinking are skipped before the answer is parsed, so thinking text cannot reach the JSON check.
 - A manual check found that the owner's panels and the loading cards stayed visible to a member on the group page; the server still refused the actions with 403, and the UI was fixed.
+- Step 4 (MCP tools): built as planned with six project tools next to the two lecture tools; AC-11 is traced to `test/mcp.test.js` and was checked live in Claude Code. I added `GET /api/me/groups` because `my_groups` had no matching HTTP route, and `list_groups` because `join_group` needs the id of a group the user is not in yet.
