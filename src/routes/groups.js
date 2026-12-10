@@ -4,10 +4,14 @@ const memberships = require('../services/memberships');
 const sessions = require('../services/sessions');
 const { requireUser } = require('./session');
 
-// Routes for courses, study groups, joining and leaving, join requests, and scheduling a group's sessions.
+// Routes for courses, study groups, the user's own groups, joining and leaving, join requests, and scheduling a group's sessions.
 function groupRoutes({ pool }) {
   const router = express.Router();
-  router.use(['/api/courses', '/api/groups'], requireUser);
+  router.use(['/api/courses', '/api/groups', '/api/me'], requireUser);
+
+  router.get('/api/me/groups', async (req, res) => {
+    res.json({ groups: await memberships.myGroups(pool, req.user.id) });
+  });
 
   router.get('/api/courses', async (req, res) => {
     res.json({ courses: await groups.listCourses(pool, req.user.id) });

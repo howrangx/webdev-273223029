@@ -170,6 +170,42 @@ describe('groups over HTTP', { skip: skipDb }, () => {
       assert.equal(seen.requests, null);
     });
 
+    test('GET /api/me/groups answers 401 without a session or with an unknown one', async () => {
+      for (const cookie of [undefined, 'sid=not-a-real-session']) {
+        const res = await request(app.base, '/api/me/groups', { cookie });
+        assert.equal(res.status, 401);
+        assert.deepEqual(await res.json(), { error: 'Sign in to continue.' });
+      }
+    });
+
+    test('GET /api/me/groups lists the signed-in user\'s groups with status and ownership', async () => {
+      const open = await createGroup(false);
+      const closed = await createGroup(true);
+      for (const group of [open, closed]) {
+        await request(app.base, `/api/groups/${group.id}/join`, { method: 'POST', cookie: student.cookie });
+      }
+
+      // Returns the user's entries for the two new groups as { id, status, isOwner }.
+      const mine = async (user) => {
+        const res = await request(app.base, '/api/me/groups', { cookie: user.cookie });
+        assert.equal(res.status, 200);
+        const { groups } = await res.json();
+        return groups
+          .filter((group) => group.id === open.id || group.id === closed.id)
+          .map(({ id, status, isOwner }) => ({ id, status, isOwner }));
+      };
+
+      assert.deepEqual(await mine(student), [
+        { id: open.id, status: 'approved', isOwner: false },
+        { id: closed.id, status: 'pending', isOwner: false },
+      ]);
+      assert.deepEqual(await mine(owner), [
+        { id: open.id, status: 'approved', isOwner: true },
+        { id: closed.id, status: 'approved', isOwner: true },
+      ]);
+      assert.deepEqual(await mine(stranger), []);
+    });
+
     test('AC-6 pressing Join again, as a member or with a pending request, answers 409 and leaves exactly one row', async () => {
       for (const isPrivate of [false, true]) {
         const group = await createGroup(isPrivate);
