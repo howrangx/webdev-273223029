@@ -50,7 +50,31 @@ async function submit(mode, event) {
   form.elements.password.focus();
 }
 
+// The sentence for each error code a Google sign-in can come back with.
+const GOOGLE_ERRORS = {
+  'google-cancelled': 'Google sign-in was cancelled.',
+  'google-expired': 'This sign-in link has expired. Try again.',
+  'google-failed': 'Google sign-in failed. Try again.',
+  'google-unverified': 'Google has not verified this e-mail address.',
+  'google-link': 'Sign in with your e-mail and password once before using Google for this account.',
+  'google-linked': 'This account is already linked to another Google account.',
+  'google-unavailable': 'Google sign-in is not set up on this server.',
+};
+
+// Shows the sentence for a known ?error= code, ignores any other value, and drops the query so a reload does not repeat it.
+function showGoogleError() {
+  const params = new URLSearchParams(window.location.search);
+  if (!params.has('error')) return;
+  const code = params.get('error');
+  if (Object.hasOwn(GOOGLE_ERRORS, code)) {
+    errorBox.textContent = GOOGLE_ERRORS[code];
+  }
+  window.history.replaceState(null, '', window.location.pathname);
+}
+
 for (const [name, mode] of Object.entries(modes)) {
   mode.toggle.addEventListener('click', () => showMode(name));
   mode.form.addEventListener('submit', (event) => submit(mode, event));
 }
+
+showGoogleError();

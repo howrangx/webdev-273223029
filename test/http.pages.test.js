@@ -53,6 +53,13 @@ describe('pages over HTTP', { skip: skipDb }, () => {
     assert.match(html, /id="signup-form"/);
   });
 
+  test('GET /login offers "Sign in with Google" as a real link to /api/auth/google, and serves the page with an ?error= query', async () => {
+    const res = await request(app.base, '/login?error=google-unverified');
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /<a class="button[^"]*" id="google-signin" href="\/api\/auth\/google">Sign in with Google<\/a>/);
+  });
+
   test('GET /groups with a session serves the groups page with its four states', async () => {
     const signup = await request(app.base, '/api/auth/signup', {
       method: 'POST',
