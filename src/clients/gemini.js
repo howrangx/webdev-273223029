@@ -67,4 +67,11 @@ function createGeminiClient({ apiKey, model = DEFAULT_MODEL, timeoutMs = DEFAULT
   return { generate };
 }
 
-module.exports = { createGeminiClient, DEFAULT_MODEL };
+// Builds the model client when GEMINI_API_KEY is set, with MODEL_NAME or the default model; null otherwise.
+function modelClientFromEnv(env = process.env) {
+  const apiKey = env.GEMINI_API_KEY;
+  if (!apiKey) return null;
+  return createGeminiClient({ apiKey, model: env.MODEL_NAME || undefined });
+}
+
+module.exports = { createGeminiClient, modelClientFromEnv, DEFAULT_MODEL };

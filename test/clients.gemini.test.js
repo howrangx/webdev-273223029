@@ -1,6 +1,6 @@
 const { describe, test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createGeminiClient, DEFAULT_MODEL } = require('../src/clients/gemini');
+const { createGeminiClient, modelClientFromEnv, DEFAULT_MODEL } = require('../src/clients/gemini');
 
 const KEY = 'test-key-not-real';
 const PROMPT = 'Summarise these private notes about loops.';
@@ -159,5 +159,31 @@ describe('Gemini client', () => {
     const impl = async () => ({ status: 200, ok: true, json: async () => { throw new SyntaxError('Unexpected token'); } });
     const client = createGeminiClient({ apiKey: KEY, fetchImpl: impl });
     await rejectsQuietly(client.generate(PROMPT), /not JSON/);
+  });
+});
+
+describe('modelClientFromEnv', () => {
+  test('gives no client without GEMINI_API_KEY or with an empty one', () => {
+    assert.equal(modelClientFromEnv({}), null);
+    assert.equal(modelClientFromEnv({ GEMINI_API_KEY: '', MODEL_NAME: 'test-model' }), null);
+  });
+
+  test('with a key, builds a client that sends the key in a header and uses MODEL_NAME or the default model', async (t) => {
+    const fetch = t.mock.method(globalThis, 'fetch', async () => reply(200, answerBody(ANSWER)));
+
+    const named = modelClientFromEnv({ GEMINI_API_KEY: KEY, MODEL_NAME: 'test-model' });
+    assert.equal(await named.generate(PROMPT), ANSWER);
+    const [url, options] = fetch.mock.calls[0].arguments;
+    assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/models/test-model:generateContent');
+    assert.equal(options.headers['x-goog-api-key'], KEY);
+    assert.ok(!url.includes(KEY));
+
+    for (const env of [{ GEMINI_API_KEY: KEY }, { GEMINI_API_KEY: KEY, MODEL_NAME: '' }]) {
+      await modelClientFromEnv(env).generate(PROMPT);
+    }
+    for (const call of fetch.mock.calls.slice(1)) {
+      assert.ok(call.arguments[0].endsWith(`/models/${DEFAULT_MODEL}:generateContent`));
+    }
+    assert.equal(fetch.mock.calls.length, 3);
   });
 });
