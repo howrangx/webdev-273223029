@@ -5,9 +5,29 @@ const { loadUser } = require('./routes/session');
 const { authRoutes } = require('./routes/auth');
 const { groupRoutes } = require('./routes/groups');
 const { sessionRoutes } = require('./routes/sessions');
+const { healthRoutes } = require('./routes/health');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const GENERIC_ERROR = 'Something went wrong. Please try again.';
+
+// The page sent for a path that matches no route.
+const NOT_FOUND_PAGE = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page not found · Study Groups</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <main>
+    <h1>Page not found.</h1>
+    <p><a href="/groups">Go to your groups</a></p>
+  </main>
+</body>
+</html>
+`;
 
 // Turns any error into a status and a sentence a person can read.
 function errorHandler(err, req, res, next) {
@@ -42,9 +62,8 @@ function createApp({ pool, modelClient = null, googleClient = null, publicBaseUr
   const secureCookie = typeof publicBaseUrl === 'string' && publicBaseUrl.startsWith('https');
   const app = express();
 
-  app.get('/health', (req, res) => {
-    res.json({ ok: true });
-  });
+  // Before the session lookup, so a probe costs one query.
+  app.use(healthRoutes({ pool }));
 
   // Only the asset folders are static, so the pages are reachable only through their routes below.
   app.use('/css', express.static(path.join(PUBLIC_DIR, 'css')));
@@ -76,6 +95,11 @@ function createApp({ pool, modelClient = null, googleClient = null, publicBaseUr
   app.get('/groups', page('groups.html'));
   app.get('/groups/:id', page('group.html'));
   app.get('/sessions', page('sessions.html'));
+
+  // Any other path outside /api is a page that does not exist.
+  app.use((req, res) => {
+    res.status(404).type('html').send(NOT_FOUND_PAGE);
+  });
 
   app.use(errorHandler);
   return app;

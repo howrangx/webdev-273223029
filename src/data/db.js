@@ -3,6 +3,9 @@ const { Pool } = require('pg');
 // Matches a plain lower-case schema name, the only kind createPool accepts.
 const SCHEMA_NAME = /^[a-z_][a-z0-9_]*$/;
 
+// How long a new connection may take before it fails, so an unreachable host gives an error instead of a hang.
+const CONNECTION_TIMEOUT_MS = 10000;
+
 // Builds a connection pool; with a schema, every connection starts with it as its search_path.
 function createPool({ connectionString, schema }) {
   if (!connectionString) {
@@ -13,7 +16,7 @@ function createPool({ connectionString, schema }) {
   }
   // The server applies the option when the connection opens, before any query runs.
   const options = schema ? `-c search_path=${schema}` : undefined;
-  return new Pool({ connectionString, options });
+  return new Pool({ connectionString, options, connectionTimeoutMillis: CONNECTION_TIMEOUT_MS });
 }
 
 // Runs fn with one client inside BEGIN/COMMIT; any error rolls everything back and is rethrown.
@@ -32,4 +35,9 @@ async function withTransaction(pool, fn) {
   }
 }
 
-module.exports = { createPool, withTransaction, SCHEMA_NAME };
+// Runs one trivial query; it rejects when the database cannot be reached.
+async function ping(pool) {
+  await pool.query('SELECT 1');
+}
+
+module.exports = { createPool, withTransaction, ping, SCHEMA_NAME, CONNECTION_TIMEOUT_MS };

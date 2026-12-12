@@ -120,4 +120,10 @@ describe('createPool', () => {
   test('refuses a missing connection string', () => {
     assert.throws(() => createPool({}), /No database connection string/);
   });
+
+  test('gives up on a new connection after 10 seconds', async () => {
+    const pool = createPool({ connectionString: 'postgres://x' });
+    assert.equal(pool.options.connectionTimeoutMillis, 10000);
+    await pool.end();
+  });
 });

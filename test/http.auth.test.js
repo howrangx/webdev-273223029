@@ -131,17 +131,6 @@ describe('auth over HTTP', { skip: skipDb }, () => {
 });
 
 describe('the app without a database', () => {
-  test('GET /health answers 200 { ok: true }', async () => {
-    const app = await startApp({ pool: {}, publicBaseUrl: 'http://localhost' });
-    try {
-      const res = await request(app.base, '/health');
-      assert.equal(res.status, 200);
-      assert.deepEqual(await res.json(), { ok: true });
-    } finally {
-      await app.close();
-    }
-  });
-
   test('the session cookie is Secure when PUBLIC_BASE_URL starts with https', async (t) => {
     const auth = require('../src/services/auth');
     t.mock.method(auth, 'signIn', async () => ({ user: { id: 1, email: 'a@example.invalid' }, token: 'tok' }));
