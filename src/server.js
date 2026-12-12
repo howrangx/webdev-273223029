@@ -1,3 +1,14 @@
+const { missingVariables } = require('./config');
+
+// Stops before anything else runs when a required variable is missing, naming each one.
+const missing = missingVariables(process.env);
+if (missing.length) {
+  for (const name of missing) {
+    console.error(`Missing environment variable: ${name}`);
+  }
+  process.exit(1);
+}
+
 const { createPool } = require('./data/db');
 const { migrate } = require('./data/migrate');
 const { createApp } = require('./app');
