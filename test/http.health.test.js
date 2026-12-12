@@ -36,7 +36,7 @@ describe('health and unknown paths without a database', () => {
     if (app) await app.close();
   });
 
-  test.skip('GET /health answers 503 with a sentence when the query fails, and logs the stack without sending it', async (t) => {
+  test('GET /health answers 503 with a sentence when the query fails, and logs the stack without sending it', async (t) => {
     const logged = t.mock.method(console, 'error', () => {});
     const res = await request(app.base, '/health');
     assert.equal(res.status, 503);
