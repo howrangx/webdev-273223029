@@ -29,21 +29,62 @@ const NOT_FOUND_PAGE = `<!DOCTYPE html>
 </html>
 `;
 
+// Replaces the characters that are special in HTML with their entities.
+function escapeHtml(text) {
+  const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return String(text).replace(/[&<>"']/g, (char) => entities[char]);
+}
+
+// The page sent for a request outside /api that ends in an error.
+function errorPage(message) {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Something went wrong · Study Groups</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <main>
+    <h1>${escapeHtml(message)}</h1>
+    <p><a href="/groups">Go to your groups</a></p>
+  </main>
+</body>
+</html>
+`;
+}
+
+// True for a request under /api, the paths that answer JSON.
+function isApiRequest(req) {
+  return req.path === '/api' || req.path.startsWith('/api/');
+}
+
+// Sends an error status with its sentence: JSON { error } under /api, an HTML page elsewhere.
+function sendError(req, res, status, message) {
+  if (isApiRequest(req)) {
+    res.status(status).json({ error: message });
+    return;
+  }
+  res.status(status).type('html').send(errorPage(message));
+}
+
 // Turns any error into a status and a sentence a person can read.
 function errorHandler(err, req, res, next) {
   if (err instanceof AppError) {
-    res.status(err.status).json({ error: err.message });
+    sendError(req, res, err.status, err.message);
     return;
   }
   // Errors from express.json() about the request itself, such as a body that is not JSON.
   if (err.expose && err.status >= 400 && err.status < 500) {
     const message = err.type === 'entity.parse.failed' ? 'The request body is not valid JSON.' : 'The request could not be read.';
-    res.status(err.status).json({ error: message });
+    sendError(req, res, err.status, message);
     return;
   }
   // Only the stack is logged, never the request body, which can hold a password.
   console.error(err.stack);
-  res.status(500).json({ error: GENERIC_ERROR });
+  sendError(req, res, 500, GENERIC_ERROR);
 }
 
 // Serves a page from public/ to a signed-in user and sends anyone else to the sign-in screen.

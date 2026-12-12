@@ -62,4 +62,27 @@ describe('health and unknown paths without a database', () => {
     assert.match(res.headers.get('content-type'), /application\/json/);
     assert.deepEqual(await res.json(), { error: 'Not found.' });
   });
+
+  test('a page request with a session cookie answers 500 with an HTML page that has the sentence, a title and a link to /groups, and no stack', async (t) => {
+    const logged = t.mock.method(console, 'error', () => {});
+    const res = await request(app.base, '/groups', { cookie: 'sid=anything' });
+    assert.equal(res.status, 500);
+    assert.match(res.headers.get('content-type'), /text\/html/);
+    const html = await res.text();
+    assert.match(html, /<html lang="en">/);
+    assert.match(html, /<title>Something went wrong · Study Groups<\/title>/);
+    assert.ok(html.includes('Something went wrong. Please try again.'));
+    assert.match(html, /<a href="\/groups">/);
+    assert.doesNotMatch(html, /ECONNREFUSED|\n\s+at /);
+    assert.equal(logged.mock.callCount(), 1);
+    assert.match(logged.mock.calls[0].arguments[0], /^Error: connect ECONNREFUSED[\s\S]*\n\s+at /);
+  });
+
+  test('an /api request with a session cookie and an unreachable database still answers 500 JSON { error }', async (t) => {
+    t.mock.method(console, 'error', () => {});
+    const res = await request(app.base, '/api/groups', { cookie: 'sid=anything' });
+    assert.equal(res.status, 500);
+    assert.match(res.headers.get('content-type'), /application\/json/);
+    assert.deepEqual(await res.json(), { error: 'Something went wrong. Please try again.' });
+  });
 });
