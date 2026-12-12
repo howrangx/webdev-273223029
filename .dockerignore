@@ -1,0 +1,27 @@
+# Dependencies are installed inside the image, never copied in.
+node_modules
+
+# Secrets stay out of the image.
+.env
+.env.*
+
+# Repository, CI, editor and agent configuration.
+.git
+.github
+.devcontainer
+.vscode
+.gemini
+.claude
+.mcp.json
+
+# Tests, course checks, docs and coverage reports.
+test
+checks
+docs
+coverage
+
+# The MCP server runs on a developer's machine, not in the deployed app.
+mcp-server
+
+# Markdown files anywhere in the tree.
+**/*.md
