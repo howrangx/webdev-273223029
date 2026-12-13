@@ -236,6 +236,7 @@ h3 {
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-sm);
   border: var(--border-width) solid currentColor;
+  overflow-wrap: anywhere;
 }
 
 .message:empty {
