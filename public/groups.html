@@ -50,27 +50,7 @@
       </form>
     </details>
 
-    <div class="toolbar">
-      <div class="field">
-        <label for="course-filter">Show groups of</label>
-        <select id="course-filter">
-          <option value="">All courses</option>
-        </select>
-      </div>
-    </div>
-
     <p class="visually-hidden" id="list-status" role="status"></p>
-
-    <ul class="group-list" id="loading" aria-hidden="true">
-      <li class="card skeleton"><div class="skeleton-line wide"></div><div class="skeleton-line narrow"></div></li>
-      <li class="card skeleton"><div class="skeleton-line wide"></div><div class="skeleton-line narrow"></div></li>
-      <li class="card skeleton"><div class="skeleton-line wide"></div><div class="skeleton-line narrow"></div></li>
-    </ul>
-
-    <div class="state" id="empty" hidden>
-      <h2>No study groups yet</h2>
-      <p id="empty-text">Groups show up here as soon as someone creates one. Start the first one with "Create a group" above.</p>
-    </div>
 
     <div class="state message-error" id="error" role="alert" hidden>
       <h2>The groups could not be loaded</h2>
@@ -78,7 +58,48 @@
       <button type="button" class="button" id="retry">Try again</button>
     </div>
 
-    <ul class="group-list" id="groups" aria-label="Study groups" hidden></ul>
+    <section class="groups-section" id="mine-section" aria-labelledby="mine-title">
+      <h2 id="mine-title" tabindex="-1">My groups</h2>
+      <p class="message" id="mine-message" role="status"></p>
+
+      <ul class="group-list" id="mine-loading" aria-hidden="true">
+        <li class="card skeleton"><div class="skeleton-line wide"></div><div class="skeleton-line narrow"></div></li>
+        <li class="card skeleton"><div class="skeleton-line wide"></div><div class="skeleton-line narrow"></div></li>
+      </ul>
+
+      <div class="state" id="mine-empty" hidden>
+        <h3>You are not in any group yet</h3>
+        <p>Groups you own, belong to or asked to join show up here. Join one from "Other groups" below, or start your own with "Create a group" above.</p>
+      </div>
+
+      <ul class="group-list" id="mine" aria-label="My groups" hidden></ul>
+    </section>
+
+    <section class="groups-section" id="others-section" aria-labelledby="others-title">
+      <h2 id="others-title">Other groups</h2>
+
+      <div class="toolbar">
+        <div class="field">
+          <label for="course-filter">Show groups of</label>
+          <select id="course-filter">
+            <option value="">All courses</option>
+          </select>
+        </div>
+      </div>
+
+      <ul class="group-list" id="loading" aria-hidden="true">
+        <li class="card skeleton"><div class="skeleton-line wide"></div><div class="skeleton-line narrow"></div></li>
+        <li class="card skeleton"><div class="skeleton-line wide"></div><div class="skeleton-line narrow"></div></li>
+        <li class="card skeleton"><div class="skeleton-line wide"></div><div class="skeleton-line narrow"></div></li>
+      </ul>
+
+      <div class="state" id="empty" hidden>
+        <h3>No other study groups</h3>
+        <p id="empty-text">Groups you are not in show up here as soon as someone creates one. Start one with "Create a group" above.</p>
+      </div>
+
+      <ul class="group-list" id="groups" aria-label="Other groups" hidden></ul>
+    </section>
   </main>
 </body>
 </html>

@@ -62,6 +62,23 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 - [x] **Dark mode, or a written decision not to have one.**
   - what I decided and why: the app follows the system setting with `prefers-color-scheme`. Only the colour tokens change in `tokens.css`, so the layout is the same in both themes, and every text pair in the dark theme also reaches 4.5:1 (the lowest is 6.09:1). Checked with DevTools Rendering, "Emulate CSS prefers-color-scheme": [light-mode.png](ui/light-mode.png) and [dark-mode.png](ui/dark-mode.png).
 
+## Change: the groups page in two sections (AC-18)
+
+The groups page is split into "My groups" (from `GET /api/me/groups`) and "Other groups" (the groups from `GET /api/groups` that are not in My groups). The course filter applies only to Other groups.
+
+- [ ] **A badge on every card in My groups.** Owner, Member or Pending; owner and member cards link to the group page and have no Join button.
+  - how I checked: not checked yet.
+- [ ] **Cancel request on a pending card.** It calls `DELETE /api/groups/:id/membership`, shows that it is working, and shows the server's sentence when it fails.
+  - how I checked: not checked yet.
+- [ ] **A card moves to the right section without a reload.** Join moves it to My groups, Cancel request moves it back to Other groups, and keyboard focus moves with it.
+  - how I checked: not checked yet.
+- [ ] **Each section has its own empty state.** My groups explains how to join or create a group; Other groups says when the chosen course has no other groups.
+  - how I checked: not checked yet.
+- [ ] **The course filter changes only Other groups.** My groups always lists all of the student's groups.
+  - how I checked: not checked yet.
+- [ ] **Responsive at 380, 768 and 1280 pixels wide, and card titles keep their size.** No horizontal scrollbar; the group card titles, now `h3` under the section headings, have the same computed font size as before.
+  - how I checked: not checked yet.
+
 ## Evidence
 
 <!-- Screenshots of at least the four states of one screen, and of the model feature

@@ -184,7 +184,7 @@ describe('data layer', { skip: skipDb }, () => {
     assert.equal(await memberships.deletePending(db.pool, { userId: asker.id, groupId }), false);
 
     assert.deepEqual(await memberships.listGroupsOfUser(db.pool, owner.id), [
-      { id: groupId, name: 'Zed', courseCode: 'Z1', courseName: 'Course Z', isPrivate: true, status: 'approved', isOwner: true },
+      { id: groupId, name: 'Zed', courseCode: 'Z1', courseName: 'Course Z', isPrivate: true, status: 'approved', isOwner: true, memberCount: 2 },
     ]);
     assert.equal((await memberships.listGroupsOfUser(db.pool, asker.id))[0].isOwner, false);
 

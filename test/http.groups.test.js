@@ -206,6 +206,44 @@ describe('groups over HTTP', { skip: skipDb }, () => {
       assert.deepEqual(await mine(stranger), []);
     });
 
+    test('AC-18 GET /api/me/groups gives each group its status, isOwner and member count, and Cancel request removes the pending one', async () => {
+      const open = await createGroup(false);
+      const closed = await createGroup(true);
+      for (const group of [open, closed]) {
+        const joined = await request(app.base, `/api/groups/${group.id}/join`, { method: 'POST', cookie: student.cookie });
+        assert.equal(joined.status, 201);
+      }
+
+      // Returns the user's entries for the two new groups as { id, status, isOwner, memberCount }.
+      const mine = async (user) => {
+        const res = await request(app.base, '/api/me/groups', { cookie: user.cookie });
+        assert.equal(res.status, 200);
+        const { groups } = await res.json();
+        return groups
+          .filter((group) => group.id === open.id || group.id === closed.id)
+          .map(({ id, status, isOwner, memberCount }) => ({ id, status, isOwner, memberCount }));
+      };
+
+      assert.deepEqual(await mine(student), [
+        { id: open.id, status: 'approved', isOwner: false, memberCount: 2 },
+        { id: closed.id, status: 'pending', isOwner: false, memberCount: 1 },
+      ]);
+      assert.deepEqual(await mine(owner), [
+        { id: open.id, status: 'approved', isOwner: true, memberCount: 2 },
+        { id: closed.id, status: 'approved', isOwner: true, memberCount: 1 },
+      ]);
+      assert.deepEqual(await mine(stranger), []);
+
+      const cancelled = await request(app.base, `/api/groups/${closed.id}/membership`, { method: 'DELETE', cookie: student.cookie });
+      assert.equal(cancelled.status, 204);
+      assert.deepEqual(await mine(student), [{ id: open.id, status: 'approved', isOwner: false, memberCount: 2 }]);
+      assert.deepEqual(await rows(closed.id), [{ userId: owner.id, status: 'approved' }]);
+
+      const all = await request(app.base, '/api/groups', { cookie: student.cookie });
+      assert.equal(all.status, 200);
+      assert.ok((await all.json()).groups.some((group) => group.id === closed.id));
+    });
+
     test('AC-6 pressing Join again, as a member or with a pending request, answers 409 and leaves exactly one row', async () => {
       for (const isPrivate of [false, true]) {
         const group = await createGroup(isPrivate);

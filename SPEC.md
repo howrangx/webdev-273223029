@@ -60,7 +60,7 @@ Study groups.
 | Tool | What it does | Who may call it |
 | --- | --- | --- |
 | `list_groups` | Lists the study groups, optionally of one course, with course, privacy and number of approved members | the token's user |
-| `my_groups` | Lists the groups the token's user belongs to, with each group's course and whether they are the owner | the token's user |
+| `my_groups` | Lists the groups the token's user belongs to or asked to join, with each group's course, membership status, number of approved members and whether they are the owner | the token's user |
 | `upcoming_sessions` | Lists future sessions from the groups where the token's user is an approved member, ordered by date | the token's user |
 | `join_group` | Joins an open group at once, or sends a join request to a private group, with the same rules and messages as the Join button | the token's user |
 | `schedule_session` | Adds a session with a date, time and place to a group; refused with the API's message unless the token's user owns the group | the group's owner |
@@ -70,7 +70,7 @@ Every tool calls the same function in `src/services/` as the matching HTTP route
 
 ## UI
 <!-- Stack, and the three or more screens. The graded checklist lives in docs/UI.md. -->
-Plain HTML, CSS and JavaScript served by Express, with design tokens as CSS custom properties. Four screens: sign in; the groups list, filtered by course, with Join on each group; one group, where members see its sessions and the owner edits the group, approves requests, schedules sessions and pastes notes; and my upcoming sessions across all my groups. The graded checklist is in `docs/UI.md`.
+Plain HTML, CSS and JavaScript served by Express, with design tokens as CSS custom properties. Four screens: sign in; the groups list in two sections, "My groups" with an Owner, Member or Pending badge on each group and Cancel request on a pending one, and "Other groups", filtered by course, with Join on each group; one group, where members see its sessions and the owner edits the group, approves requests, schedules sessions and pastes notes; and my upcoming sessions across all my groups. The graded checklist is in `docs/UI.md`.
 
 ## Architecture
 <!-- Exercise 3. One request traced through every layer, naming the file for each one,
@@ -121,6 +121,9 @@ Mismatch
 ### Slice 4: Google sign-in
 - [AC-17] Signing in with Google with an address Google has not verified is refused with "Google has not verified this e-mail address.", no session cookie is set, and no `users` row is created or changed.
 
+### Groups page: my groups and other groups
+- [AC-18] On `/groups` a signed-in student sees "My groups", where each group they own, belong to or asked to join has the badge Owner, Member or Pending, and "Other groups" with the remaining groups of the chosen course; `GET /api/me/groups` gives each group its `status`, `isOwner` and member count. Pressing Join moves the card to My groups, and Cancel request on a pending card deletes the `memberships` row and moves the card back to Other groups, both without reloading the page.
+
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
@@ -142,6 +145,7 @@ Mismatch
 | AC-15 | `test/http.groups.test.js`: AC-15 deleting a group row removes that group from the groups list on the next load |
 | AC-16 | `test/http.auth.test.js`: AC-16 a wrong password shows "Wrong e-mail or password" and sets no cookie. `test/services.auth.test.js`: AC-16 a wrong password and an unknown e-mail get the same "Wrong e-mail or password" and start no session |
 | AC-17 | `test/http.google.test.js`: AC-17 signing in with Google with an unverified address lands on /login with the unverified error, sets no session cookie, and changes no users row. `test/services.googleAuth.test.js`: AC-17 an unverified Google address is refused with "Google has not verified this e-mail address." and no users row is created or changed |
+| AC-18 | `test/http.groups.test.js`: AC-18 GET /api/me/groups gives each group its status, isOwner and member count, and Cancel request removes the pending one |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
@@ -166,4 +170,5 @@ Mismatch
 - A manual check found that the owner's panels and the loading cards stayed visible to a member on the group page; the server still refused the actions with 403, and the UI was fixed.
 - Step 4 (MCP tools): built as planned with six project tools next to the two lecture tools; AC-11 is traced to `test/mcp.test.js` and was checked live in Claude Code. I added `GET /api/me/groups` because `my_groups` had no matching HTTP route, and `list_groups` because `join_group` needs the id of a group the user is not in yet.
 - Step 5 (Google sign-in): built as planned. AC-2 and AC-17 are traced to `test/services.googleAuth.test.js` and `test/http.google.test.js`, and AC-2 was checked live: a password account and a Google sign-in with the same address stayed one `users` row. AC-17 cannot be checked live, because Google verifies every Gmail address, so only the fake client proves it. In review I changed the answer to a race on a new account and made an unexpected error in the callback land on the sign-in page with a sentence. The agent added a refusal for an account already linked to another Google account. Known limit: someone who signs up with another person's address and a password before that person uses the app counts as a local sign-in, so the owner's later Google sign-in would link into that account; only verifying the e-mail at sign-up would close this, and that is outside this project's scope.
+- Groups page in two sections (AC-18): built as planned and traced to `test/http.groups.test.js`; the test failed on the missing member count before the change and passes after it. `GET /api/me/groups` (and so the MCP tool `my_groups`) gained only `memberCount`: a `courseId` turned out unnecessary, because course codes are unique and the page maps the filter's course id to its code to decide whether a cancelled request goes back to Other groups. The expected object in `test/data.test.js` gained `memberCount: 2` and checks as strictly as before.
 

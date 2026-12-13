@@ -61,11 +61,12 @@ async function listPendingRequests(pool, groupId) {
   return rows.map((row) => ({ userId: Number(row.user_id), email: row.email, requestedAt: row.created_at.toISOString() }));
 }
 
-// Lists the groups a user has a membership of, with its status and whether the user owns the group.
+// Lists the groups a user has a membership of, with its status, whether the user owns the group, and its number of approved members.
 async function listGroupsOfUser(pool, userId) {
   const { rows } = await pool.query(
     `SELECT g.id, g.name, c.code AS course_code, c.name AS course_name, g.is_private, m.status,
-            g.owner_id = m.user_id AS is_owner
+            g.owner_id = m.user_id AS is_owner,
+            (SELECT count(*)::int FROM memberships a WHERE a.group_id = g.id AND a.status = 'approved') AS member_count
      FROM memberships m
      JOIN study_groups g ON g.id = m.group_id
      JOIN courses c ON c.id = g.course_id
@@ -81,6 +82,7 @@ async function listGroupsOfUser(pool, userId) {
     isPrivate: row.is_private,
     status: row.status,
     isOwner: row.is_owner,
+    memberCount: row.member_count,
   }));
 }
 

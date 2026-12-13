@@ -346,8 +346,14 @@ h3 {
   gap: var(--space-3);
 }
 
-.card h2 {
+.card h2,
+.card h3 {
   overflow-wrap: anywhere;
+}
+
+/* Group card titles are h3 under a section heading and keep the size they had as h2. */
+.card h3 {
+  font-size: var(--text-lg);
 }
 
 .course {
@@ -385,6 +391,17 @@ h3 {
 }
 
 /* Groups page controls, the group page's sections, and lists of sessions and requests. */
+.groups-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.groups-section .toolbar {
+  margin-bottom: 0;
+}
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;
