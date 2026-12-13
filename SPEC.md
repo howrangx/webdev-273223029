@@ -53,6 +53,9 @@ Study groups.
 - Data: Google sends us the account id and the e-mail address; we send Google nothing about the user.
 - Session: a random session id in an httpOnly, Secure, SameSite=Lax cookie, the same for both ways of signing in.
 
+## Data
+- E-mail addresses: every signed-in user sees the e-mail of a group's owner; only that owner sees the e-mails of the group's approved members and pending requesters. Nobody else gets another user's e-mail from the API or the MCP server.
+
 ## MCP tools
 <!-- At least three tools your own MCP server exposes over this project's data.
      Each tool calls the same service functions the HTTP API calls, so the same rules apply.
@@ -70,7 +73,7 @@ Every tool calls the same function in `src/services/` as the matching HTTP route
 
 ## UI
 <!-- Stack, and the three or more screens. The graded checklist lives in docs/UI.md. -->
-Plain HTML, CSS and JavaScript served by Express, with design tokens as CSS custom properties. Four screens: sign in; the groups list in two sections, "My groups" with an Owner, Member or Pending badge on each group and Cancel request on a pending one, and "Other groups", filtered by course, with Join on each group; one group, where members see its sessions and the owner edits the group, approves requests, schedules sessions and pastes notes; and my upcoming sessions across all my groups. The graded checklist is in `docs/UI.md`.
+Plain HTML, CSS and JavaScript served by Express, with design tokens as CSS custom properties. Four screens: sign in; the groups list in two sections, "My groups" with an Owner, Member or Pending badge on each group and Cancel request on a pending one, and "Other groups", filtered by course, with Join on each group; one group, where members see its sessions and the owner edits the group, approves requests, sees and removes members, schedules sessions and pastes notes; and my upcoming sessions across all my groups. The graded checklist is in `docs/UI.md`.
 
 ## Architecture
 <!-- Exercise 3. One request traced through every layer, naming the file for each one,
@@ -124,6 +127,10 @@ Mismatch
 ### Groups page: my groups and other groups
 - [AC-18] On `/groups` a signed-in student sees "My groups", where each group they own, belong to or asked to join has the badge Owner, Member or Pending, and "Other groups" with the remaining groups of the chosen course; `GET /api/me/groups` gives each group its `status`, `isOwner` and member count. Pressing Join moves the card to My groups, and Cancel request on a pending card deletes the `memberships` row and moves the card back to Other groups, both without reloading the page.
 
+### Group members
+- [AC-19] On a group page only the group's owner sees "Members", every approved member with their e-mail; `GET /api/groups/:id` gives `members` only to the owner and `members: null` to members, requesters and other users, whose answer holds no e-mail but the owner's. Everyone still sees the member count and the owner's e-mail.
+- [AC-20] The owner who removes an approved member, after confirming, deletes that member's `memberships` row and the member no longer sees the group's sessions; any other user who tries gets 403 and the row stays, and the owner cannot remove themselves.
+
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
@@ -146,6 +153,8 @@ Mismatch
 | AC-16 | `test/http.auth.test.js`: AC-16 a wrong password shows "Wrong e-mail or password" and sets no cookie. `test/services.auth.test.js`: AC-16 a wrong password and an unknown e-mail get the same "Wrong e-mail or password" and start no session |
 | AC-17 | `test/http.google.test.js`: AC-17 signing in with Google with an unverified address lands on /login with the unverified error, sets no session cookie, and changes no users row. `test/services.googleAuth.test.js`: AC-17 an unverified Google address is refused with "Google has not verified this e-mail address." and no users row is created or changed |
 | AC-18 | `test/http.groups.test.js`: AC-18 GET /api/me/groups gives each group its status, isOwner and member count, and Cancel request removes the pending one |
+| AC-19 | `test/http.groups.test.js`: AC-19 GET /api/groups/:id gives members with e-mails to the owner only; a member, a requester and a stranger get members: null and no other e-mail. `test/services.groups.test.js`: AC-19 getGroup lists the approved members with their e-mails to the owner only; a member, a requester and a stranger get no list. `test/http.pages.test.js`: AC-19 the group page has the owner-only members panel |
+| AC-20 | `test/http.groups.test.js`: AC-20 the owner removes a member with 204 and the row is gone; another user gets 403 and the row stays. `test/services.memberships.test.js`: AC-20 the owner removes an approved member and the row is gone; a member, a requester and a stranger get 403 and the row stays |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
@@ -171,4 +180,5 @@ Mismatch
 - Step 4 (MCP tools): built as planned with six project tools next to the two lecture tools; AC-11 is traced to `test/mcp.test.js` and was checked live in Claude Code. I added `GET /api/me/groups` because `my_groups` had no matching HTTP route, and `list_groups` because `join_group` needs the id of a group the user is not in yet.
 - Step 5 (Google sign-in): built as planned. AC-2 and AC-17 are traced to `test/services.googleAuth.test.js` and `test/http.google.test.js`, and AC-2 was checked live: a password account and a Google sign-in with the same address stayed one `users` row. AC-17 cannot be checked live, because Google verifies every Gmail address, so only the fake client proves it. In review I changed the answer to a race on a new account and made an unexpected error in the callback land on the sign-in page with a sentence. The agent added a refusal for an account already linked to another Google account. Known limit: someone who signs up with another person's address and a password before that person uses the app counts as a local sign-in, so the owner's later Google sign-in would link into that account; only verifying the e-mail at sign-up would close this, and that is outside this project's scope.
 - Groups page in two sections (AC-18): built as planned and traced to `test/http.groups.test.js`; the test failed on the missing member count before the change and passes after it. `GET /api/me/groups` (and so the MCP tool `my_groups`) gained only `memberCount`: a `courseId` turned out unnecessary, because course codes are unique and the page maps the filter's course id to its code to decide whether a cancelled request goes back to Other groups. The expected object in `test/data.test.js` gained `memberCount: 2` and checks as strictly as before.
+- Group members (AC-19, AC-20): the spec and the tests came first and failed (9 tests) before any code; now all pass, with `src/services/` at 100%. Only the owner gets `members` from `GET /api/groups/:id`; for everyone else the tests check that the only e-mail anywhere in the answer is the owner's. `DELETE /api/groups/:id/members/:userId` removes only an `approved` row: a pending requester answers 404 (decline them instead), and the owner removing themselves answers 403, like Leave. The owner is listed first with `isOwner: true`, so the list's length matches the member count. I dropped `joinedAt` from the plan: `memberships.created_at` is the time of the request for a private group, not of the approval, so "Joined …" would have been wrong. The expected object of the AC-4 test in `test/services.groups.test.js` gained `members: null` and checks as strictly as before. No MCP tool was added, and no existing tool returns `getGroup`. Gap: a removed member of an open group can join again at once, as after a decline; keeping them out would need a ban, which is outside this change.
 

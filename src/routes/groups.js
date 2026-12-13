@@ -4,7 +4,7 @@ const memberships = require('../services/memberships');
 const sessions = require('../services/sessions');
 const { requireUser } = require('./session');
 
-// Routes for courses, study groups, the user's own groups, joining and leaving, join requests, and scheduling a group's sessions.
+// Routes for courses, study groups, the user's own groups, joining and leaving, join requests, removing members, and scheduling a group's sessions.
 function groupRoutes({ pool }) {
   const router = express.Router();
   router.use(['/api/courses', '/api/groups', '/api/me'], requireUser);
@@ -53,6 +53,11 @@ function groupRoutes({ pool }) {
 
   router.post('/api/groups/:id/requests/:userId/decline', async (req, res) => {
     await memberships.declineRequest(pool, req.user.id, req.params.id, req.params.userId);
+    res.status(204).end();
+  });
+
+  router.delete('/api/groups/:id/members/:userId', async (req, res) => {
+    await memberships.removeMember(pool, req.user.id, req.params.id, req.params.userId);
     res.status(204).end();
   });
 

@@ -79,6 +79,19 @@ The groups page is split into "My groups" (from `GET /api/me/groups`) and "Other
 - [ ] **Responsive at 380, 768 and 1280 pixels wide, and card titles keep their size.** No horizontal scrollbar; the group card titles, now `h3` under the section headings, have the same computed font size as before.
   - how I checked: not checked yet.
 
+## Change: members on the group page (AC-19, AC-20)
+
+The group page has a Members panel after Join requests. It lists every approved member by e-mail, the owner first with an Owner badge, and a Remove button on everyone else.
+
+- [ ] **Only the owner sees the panel.** As a member, a requester and a stranger the panel is hidden, and `GET /api/groups/:id` in the Network tab shows `members: null` and no e-mail but the owner's.
+  - how I checked: not checked yet.
+- [ ] **Remove asks for a confirmation.** Cancelling changes nothing; confirming removes the member, the list and the member count update without a reload, and the panel says "<e-mail> was removed."
+  - how I checked: not checked yet.
+- [ ] **Remove shows that it is working and shows the server's sentence when it fails.** The button reads "Removing…" while it runs; a refused call shows the API's sentence in the panel.
+  - how I checked: not checked yet.
+- [ ] **Long e-mails wrap at 380 pixels wide.** No horizontal scrollbar, and the Remove button stays next to the address.
+  - how I checked: not checked yet.
+
 ## Evidence
 
 <!-- Screenshots of at least the four states of one screen, and of the model feature

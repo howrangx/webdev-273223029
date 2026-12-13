@@ -151,10 +151,41 @@ describe('groups service', { skip: skipDb }, () => {
       { ...asStranger, ownerEmail: undefined },
       {
         id: groupId, name: 'Hidden', courseId, courseCode: asOwner.courseCode, courseName: 'Visibility', isPrivate: true,
-        ownerEmail: undefined, memberCount: 2, myStatus: null, isOwner: false, sessions: null, requests: null,
+        ownerEmail: undefined, memberCount: 2, myStatus: null, isOwner: false, sessions: null, requests: null, members: null,
       },
     );
     assert.match(asStranger.ownerEmail, /^gowner-/);
+  });
+
+  test('AC-19 getGroup lists the approved members with their e-mails to the owner only; a member, a requester and a stranger get no list', async () => {
+    const owner = await makeUser(db.pool, 'mowner');
+    const first = await makeUser(db.pool, 'mfirst');
+    const second = await makeUser(db.pool, 'msecond');
+    const asker = await makeUser(db.pool, 'masker');
+    const stranger = await makeUser(db.pool, 'mstranger');
+    const courseId = await makeCourse(db.pool, 'Members');
+    const groupId = await makeGroup(db.pool, { ownerId: owner, courseId, name: 'Roll call', isPrivate: true });
+    await addMember(db.pool, first, groupId, 'approved');
+    await addMember(db.pool, asker, groupId, 'pending');
+    await addMember(db.pool, second, groupId, 'approved');
+    const emailOf = async (id) => (await db.pool.query('SELECT email FROM users WHERE id = $1', [id])).rows[0].email;
+
+    const asOwner = await getGroup(db.pool, owner, groupId);
+    assert.deepEqual(asOwner.members, [
+      { userId: owner, email: await emailOf(owner), isOwner: true },
+      { userId: first, email: await emailOf(first), isOwner: false },
+      { userId: second, email: await emailOf(second), isOwner: false },
+    ]);
+    assert.equal(asOwner.members.length, asOwner.memberCount);
+
+    for (const viewer of [first, asker, stranger]) {
+      const seen = await getGroup(db.pool, viewer, groupId);
+      assert.equal(seen.members, null, `viewer ${viewer}`);
+      assert.equal(seen.memberCount, 3);
+      assert.equal(seen.ownerEmail, await emailOf(owner));
+      const emails = JSON.stringify(seen).match(/[^\s"@]+@[^\s"@]+/g);
+      assert.deepEqual(emails, [seen.ownerEmail], `viewer ${viewer} sees no e-mail but the owner's`);
+    }
   });
 
   test('getGroup answers 404 for a missing group and a non-numeric id', async () => {

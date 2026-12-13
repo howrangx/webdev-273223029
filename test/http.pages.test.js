@@ -95,6 +95,14 @@ describe('pages over HTTP', { skip: skipDb }, () => {
     }
   });
 
+  test('AC-19 the group page has the owner-only members panel', async () => {
+    const html = await (await request(app.base, '/groups/1', { cookie })).text();
+    assert.match(html, /<section class="panel" id="members-panel"[^>]*\shidden>/);
+    for (const id of ['members-title', 'members-message', 'members']) {
+      assert.match(html, new RegExp(`id="${id}"`), id);
+    }
+  });
+
   test('GET /sessions serves the upcoming sessions page with its four states and the shared header', async () => {
     const res = await request(app.base, '/sessions', { cookie });
     assert.equal(res.status, 200);

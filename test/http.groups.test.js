@@ -363,5 +363,89 @@ describe('groups over HTTP', { skip: skipDb }, () => {
       assert.equal(ownerLeave.status, 403);
       assert.deepEqual(await ownerLeave.json(), { error: 'The owner cannot leave their own group.' });
     });
+
+    test('AC-19 GET /api/groups/:id gives members with e-mails to the owner only; a member, a requester and a stranger get members: null and no other e-mail', async () => {
+      const group = await createGroup(true);
+      const asker = await signUp(app.base, 'asker19@example.invalid');
+      await request(app.base, `/api/groups/${group.id}/join`, { method: 'POST', cookie: student.cookie });
+      await request(app.base, `/api/groups/${group.id}/requests/${student.id}/approve`, { method: 'POST', cookie: owner.cookie });
+      await request(app.base, `/api/groups/${group.id}/join`, { method: 'POST', cookie: asker.cookie });
+
+      const asOwner = await request(app.base, `/api/groups/${group.id}`, { cookie: owner.cookie });
+      assert.equal(asOwner.status, 200);
+      const { group: ownerView } = await asOwner.json();
+      assert.deepEqual(ownerView.members, [
+        { userId: owner.id, email: 'owner@example.invalid', isOwner: true },
+        { userId: student.id, email: 'student@example.invalid', isOwner: false },
+      ]);
+      assert.equal(ownerView.memberCount, 2);
+
+      for (const viewer of [student, asker, stranger]) {
+        const res = await request(app.base, `/api/groups/${group.id}`, { cookie: viewer.cookie });
+        assert.equal(res.status, 200);
+        const text = await res.text();
+        const { group: seen } = JSON.parse(text);
+        assert.equal(seen.members, null, `viewer ${viewer.id}`);
+        assert.equal(seen.memberCount, 2);
+        assert.equal(seen.ownerEmail, 'owner@example.invalid');
+        assert.deepEqual(text.match(/[^\s"@]+@[^\s"@]+/g), ['owner@example.invalid'], `viewer ${viewer.id} sees no e-mail but the owner's`);
+      }
+    });
+
+    test('AC-20 the owner removes a member with 204 and the row is gone; another user gets 403 and the row stays', async () => {
+      const group = await createGroup(false);
+      const other = await signUp(app.base, 'member20@example.invalid');
+      await request(app.base, `/api/groups/${group.id}/join`, { method: 'POST', cookie: student.cookie });
+      await request(app.base, `/api/groups/${group.id}/join`, { method: 'POST', cookie: other.cookie });
+      const scheduled = await request(app.base, `/api/groups/${group.id}/sessions`, {
+        method: 'POST', cookie: owner.cookie, body: { title: 'Members only', startsAt: new Date(Date.now() + 3600000).toISOString(), place: 'Room' },
+      });
+      const { session } = await scheduled.json();
+      const upcomingIds = async () => (await (await request(app.base, '/api/sessions/upcoming', { cookie: student.cookie })).json())
+        .sessions.map((s) => s.id);
+      const remove = `/api/groups/${group.id}/members/${student.id}`;
+      const before = await rows(group.id);
+
+      for (const user of [other, student, stranger]) {
+        const refused = await request(app.base, remove, { method: 'DELETE', cookie: user.cookie });
+        assert.equal(refused.status, 403, `user ${user.id}`);
+        assert.deepEqual(await refused.json(), { error: 'Only the group owner can remove members.' });
+      }
+      assert.deepEqual(await rows(group.id), before);
+      assert.ok((await upcomingIds()).includes(session.id));
+
+      const ok = await request(app.base, remove, { method: 'DELETE', cookie: owner.cookie });
+      assert.equal(ok.status, 204);
+      assert.deepEqual(await rows(group.id), before.filter((row) => row.userId !== student.id));
+      assert.ok(!(await upcomingIds()).includes(session.id));
+      const { group: seen } = await (await request(app.base, `/api/groups/${group.id}`, { cookie: student.cookie })).json();
+      assert.equal(seen.myStatus, null);
+      assert.equal(seen.sessions, null);
+    });
+
+    test('DELETE /api/groups/:id/members/:userId answers 401 without a session, 404 for a missing group or a non-member, and 403 when the owner removes themselves', async () => {
+      const group = await createGroup(true);
+      await request(app.base, `/api/groups/${group.id}/join`, { method: 'POST', cookie: student.cookie });
+      const before = await rows(group.id);
+
+      const anonymous = await request(app.base, `/api/groups/${group.id}/members/${student.id}`, { method: 'DELETE' });
+      assert.equal(anonymous.status, 401);
+
+      for (const id of ['999999', 'abc']) {
+        const res = await request(app.base, `/api/groups/${id}/members/${student.id}`, { method: 'DELETE', cookie: owner.cookie });
+        assert.equal(res.status, 404, id);
+        assert.deepEqual(await res.json(), { error: 'This group does not exist.' });
+      }
+      for (const memberId of [student.id, stranger.id, 'abc']) {
+        const res = await request(app.base, `/api/groups/${group.id}/members/${memberId}`, { method: 'DELETE', cookie: owner.cookie });
+        assert.equal(res.status, 404, String(memberId));
+        assert.deepEqual(await res.json(), { error: 'This student is not a member of this group.' });
+      }
+
+      const self = await request(app.base, `/api/groups/${group.id}/members/${owner.id}`, { method: 'DELETE', cookie: owner.cookie });
+      assert.equal(self.status, 403);
+      assert.deepEqual(await self.json(), { error: 'The owner cannot remove themselves from their own group.' });
+      assert.deepEqual(await rows(group.id), before);
+    });
   });
 });

@@ -1,7 +1,7 @@
 const { describe, test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { createTestDb, skipDb } = require('./helpers/testDb');
-const { joinGroup, approveRequest, declineRequest, leaveGroup, myGroups } = require('../src/services/memberships');
+const { joinGroup, approveRequest, declineRequest, leaveGroup, myGroups, removeMember } = require('../src/services/memberships');
 const { getGroup } = require('../src/services/groups');
 const { upcomingSessions } = require('../src/services/sessions');
 const { makeUser, makeCourse, makeGroup, addMember, addSession, membershipRows } = require('./helpers/fixtures');
@@ -10,6 +10,8 @@ const ALREADY_IN = 'You are already in this group or have already asked to join 
 const OWNER_ONLY = 'Only the group owner can approve or decline requests.';
 const NO_REQUEST = 'There is no pending request from this student.';
 const GROUP_MISSING = 'This group does not exist.';
+const REMOVE_OWNER_ONLY = 'Only the group owner can remove members.';
+const NOT_MEMBER = 'This student is not a member of this group.';
 
 describe('memberships service', { skip: skipDb }, () => {
   let db;
@@ -148,6 +150,49 @@ describe('memberships service', { skip: skipDb }, () => {
     assert.deepEqual(await membershipRows(db.pool, groupId), [{ userId: owner, status: 'approved' }]);
     await assert.rejects(leaveGroup(db.pool, asker, groupId), { status: 404, message: 'You are not a member of this group.' });
     await assert.rejects(leaveGroup(db.pool, asker, 999999), { status: 404, message: GROUP_MISSING });
+  });
+
+  test('AC-20 the owner removes an approved member and the row is gone; a member, a requester and a stranger get 403 and the row stays', async () => {
+    const { owner, groupId } = await ownedGroup(true);
+    const member = await makeUser(db.pool, 'removed');
+    const other = await makeUser(db.pool, 'other');
+    const asker = await makeUser(db.pool, 'asker');
+    const stranger = await makeUser(db.pool, 'stranger');
+    await addMember(db.pool, member, groupId, 'approved');
+    await addMember(db.pool, other, groupId, 'approved');
+    await addMember(db.pool, asker, groupId, 'pending');
+    const session = await addSession(db.pool, groupId, { title: 'Before removal', hours: 5 });
+    const before = await membershipRows(db.pool, groupId);
+
+    for (const user of [other, member, asker, stranger]) {
+      await assert.rejects(removeMember(db.pool, user, groupId, member), { status: 403, message: REMOVE_OWNER_ONLY }, `user ${user}`);
+    }
+    assert.deepEqual(await membershipRows(db.pool, groupId), before);
+    assert.deepEqual((await upcomingSessions(db.pool, member)).map((s) => s.id), [session.id]);
+
+    await removeMember(db.pool, owner, String(groupId), String(member));
+    assert.equal((await membershipRows(db.pool, groupId)).find((row) => row.userId === member), undefined);
+    assert.deepEqual(await membershipRows(db.pool, groupId), before.filter((row) => row.userId !== member));
+    assert.deepEqual(await upcomingSessions(db.pool, member), []);
+    assert.equal((await getGroup(db.pool, member, groupId)).sessions, null);
+  });
+
+  test('removeMember refuses the owner removing themselves with 403, and answers 404 for a pending requester, a non-member, a malformed id and a missing group', async () => {
+    const { owner, groupId } = await ownedGroup(true);
+    const asker = await makeUser(db.pool, 'pending');
+    const outsider = await makeUser(db.pool, 'outsider');
+    await addMember(db.pool, asker, groupId, 'pending');
+    const before = await membershipRows(db.pool, groupId);
+
+    await assert.rejects(removeMember(db.pool, owner, groupId, owner),
+      { status: 403, message: 'The owner cannot remove themselves from their own group.' });
+    for (const memberId of [asker, outsider, 999999, 'abc', '1.5']) {
+      await assert.rejects(removeMember(db.pool, owner, groupId, memberId), { status: 404, message: NOT_MEMBER }, String(memberId));
+    }
+    for (const id of [999999, 'abc']) {
+      await assert.rejects(removeMember(db.pool, owner, id, asker), { status: 404, message: GROUP_MISSING }, String(id));
+    }
+    assert.deepEqual(await membershipRows(db.pool, groupId), before);
   });
 
   test('myGroups lists the groups the user belongs to or asked to join, with status and ownership', async () => {

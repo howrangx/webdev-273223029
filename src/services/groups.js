@@ -39,7 +39,7 @@ async function listCourses(pool, userId) {
   return groups.listCourses(pool);
 }
 
-// Shows a group to a user: details for everyone, sessions for approved members, pending requests for the owner.
+// Shows a group to a user: details for everyone, sessions for approved members, pending requests and members with e-mails for the owner.
 async function getGroup(pool, userId, groupId) {
   const group = await loadGroup(pool, groupId);
   const membership = await memberships.findMembership(pool, { userId, groupId: group.id });
@@ -52,6 +52,7 @@ async function getGroup(pool, userId, groupId) {
     isOwner,
     sessions: myStatus === 'approved' ? await studySessions.listGroupSessions(pool, group.id) : null,
     requests: isOwner ? await memberships.listPendingRequests(pool, group.id) : null,
+    members: isOwner ? await memberships.listApprovedMembers(pool, group.id) : null,
   };
 }
 

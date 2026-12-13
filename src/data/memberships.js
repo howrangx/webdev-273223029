@@ -61,6 +61,28 @@ async function listPendingRequests(pool, groupId) {
   return rows.map((row) => ({ userId: Number(row.user_id), email: row.email, requestedAt: row.created_at.toISOString() }));
 }
 
+// Lists the approved members of a group with each one's e-mail and whether they own it, the owner first.
+async function listApprovedMembers(pool, groupId) {
+  const { rows } = await pool.query(
+    `SELECT m.user_id, u.email, g.owner_id = m.user_id AS is_owner FROM memberships m
+     JOIN users u ON u.id = m.user_id
+     JOIN study_groups g ON g.id = m.group_id
+     WHERE m.group_id = $1 AND m.status = 'approved'
+     ORDER BY is_owner DESC, m.created_at, m.id`,
+    [groupId],
+  );
+  return rows.map((row) => ({ userId: Number(row.user_id), email: row.email, isOwner: row.is_owner }));
+}
+
+// Deletes an approved membership; returns false when there was no approved row.
+async function deleteApprovedMember(pool, { userId, groupId }) {
+  const { rowCount } = await pool.query(
+    "DELETE FROM memberships WHERE user_id = $1 AND group_id = $2 AND status = 'approved'",
+    [userId, groupId],
+  );
+  return rowCount > 0;
+}
+
 // Lists the groups a user has a membership of, with its status, whether the user owns the group, and its number of approved members.
 async function listGroupsOfUser(pool, userId) {
   const { rows } = await pool.query(
@@ -93,5 +115,7 @@ module.exports = {
   deletePending,
   deleteMembership,
   listPendingRequests,
+  listApprovedMembers,
+  deleteApprovedMember,
   listGroupsOfUser,
 };

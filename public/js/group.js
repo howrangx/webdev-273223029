@@ -90,6 +90,26 @@ function renderRequests(group) {
   }));
 }
 
+// Lists the approved members with their e-mails, the owner with a badge and everyone else with Remove, for the owner only.
+function renderMembers(group) {
+  byId('members-panel').hidden = !group.isOwner;
+  if (!group.isOwner) return;
+  byId('members').replaceChildren(...group.members.map((member) => {
+    const item = element('li', 'item');
+    const head = element('div', 'item-head');
+    head.append(element('p', 'item-title', member.email));
+    if (member.isOwner) {
+      head.append(element('span', 'badge', 'Owner'));
+    } else {
+      const remove = actionButton('Remove', 'Removing…', `Remove ${member.email}`);
+      remove.addEventListener('click', () => removeMember(member, remove));
+      head.append(remove);
+    }
+    item.append(head);
+    return item;
+  }));
+}
+
 // Builds the model's summary and tags, labelled as a suggestion, or "Summary unavailable" when notes have none.
 function summaryBlock(session) {
   if (!session.summary) {
@@ -264,6 +284,7 @@ function render(group) {
   renderMembership(group);
   renderOwner(group);
   renderRequests(group);
+  renderMembers(group);
   renderSessions(group);
 }
 
@@ -306,6 +327,13 @@ async function act(button, box, call, success) {
 // Approves or declines one join request.
 function decide(request, action, button, success) {
   act(button, byId('requests-message'), () => window.api.post(`${apiBase}/requests/${request.userId}/${action}`), success);
+}
+
+// Removes one member after a confirmation.
+function removeMember(member, button) {
+  const comeBack = current.isPrivate ? ' They would need your approval to come back.' : '';
+  if (!window.confirm(`Remove ${member.email} from ${current.name}? They lose access to its sessions.${comeBack}`)) return;
+  act(button, byId('members-message'), () => window.api.delete(`${apiBase}/members/${member.userId}`), `${member.email} was removed.`);
 }
 
 // Leaves the group or withdraws the pending request.

@@ -193,6 +193,28 @@ describe('data layer', { skip: skipDb }, () => {
     assert.equal(await memberships.findMembership(db.pool, { userId: asker.id, groupId }), null);
   });
 
+  test('memberships: listApprovedMembers lists the owner first and leaves out pending rows; deleteApprovedMember removes only an approved row', async () => {
+    const member = await users.insertUser(db.pool, { email: 'mia@example.invalid', passwordHash: 'h' });
+    const owner = await users.insertUser(db.pool, { email: 'ola@example.invalid', passwordHash: 'h' });
+    const asker = await users.insertUser(db.pool, { email: 'rae@example.invalid', passwordHash: 'h' });
+    const courseId = await groups.upsertCourse(db.pool, { code: 'M1', name: 'Course M' });
+    const groupId = await groups.insertGroup(db.pool, { courseId, ownerId: owner.id, name: 'Em', isPrivate: true });
+    await memberships.insertMembership(db.pool, { userId: member.id, groupId, status: 'approved' });
+    await memberships.insertMembership(db.pool, { userId: owner.id, groupId, status: 'approved' });
+    await memberships.insertMembership(db.pool, { userId: asker.id, groupId, status: 'pending' });
+
+    assert.deepEqual(await memberships.listApprovedMembers(db.pool, groupId), [
+      { userId: owner.id, email: 'ola@example.invalid', isOwner: true },
+      { userId: member.id, email: 'mia@example.invalid', isOwner: false },
+    ]);
+
+    assert.equal(await memberships.deleteApprovedMember(db.pool, { userId: asker.id, groupId }), false);
+    assert.equal(await memberships.deleteApprovedMember(db.pool, { userId: member.id, groupId }), true);
+    assert.equal(await memberships.deleteApprovedMember(db.pool, { userId: member.id, groupId }), false);
+    assert.equal(await memberships.findMembership(db.pool, { userId: member.id, groupId }), null);
+    assert.equal((await memberships.findMembership(db.pool, { userId: asker.id, groupId })).status, 'pending');
+  });
+
   test('withTransaction commits on success and rolls back on an error', async () => {
     const owner = await users.insertUser(db.pool, { email: 'ida@example.invalid', passwordHash: 'h' });
     const courseId = await groups.upsertCourse(db.pool, { code: 'T1', name: 'Course T' });

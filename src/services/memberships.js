@@ -6,6 +6,7 @@ const { loadGroup, loadOwnedGroup } = require('./groups');
 const ALREADY_IN = 'You are already in this group or have already asked to join it.';
 const NO_REQUEST = 'There is no pending request from this student.';
 const OWNER_ONLY = 'Only the group owner can approve or decline requests.';
+const NOT_MEMBER = 'This student is not a member of this group.';
 
 // Joins an open group at once or asks to join a private one; the unique constraint refuses a second row with 409.
 async function joinGroup(pool, userId, groupId) {
@@ -49,9 +50,22 @@ async function leaveGroup(pool, userId, groupId) {
   }
 }
 
+// Removes an approved member from a group; only the group owner may, and not themselves.
+async function removeMember(pool, userId, groupId, memberId) {
+  const group = await loadOwnedGroup(pool, userId, groupId, 'Only the group owner can remove members.');
+  const member = parseId(memberId, 404, NOT_MEMBER);
+  if (member === group.ownerId) {
+    throw new AppError(403, 'The owner cannot remove themselves from their own group.');
+  }
+  const removed = await memberships.deleteApprovedMember(pool, { userId: member, groupId: group.id });
+  if (!removed) {
+    throw new AppError(404, NOT_MEMBER);
+  }
+}
+
 // Lists the groups the user belongs to or asked to join, with the status and whether they own each.
 async function myGroups(pool, userId) {
   return memberships.listGroupsOfUser(pool, userId);
 }
 
-module.exports = { joinGroup, approveRequest, declineRequest, leaveGroup, myGroups, ALREADY_IN };
+module.exports = { joinGroup, approveRequest, declineRequest, leaveGroup, removeMember, myGroups, ALREADY_IN };
