@@ -89,6 +89,7 @@ How I checked: DevTools, Network, "Disable cache", reload, on the live site afte
 5. **Cold starts.** The free Render instance spins down after 15 minutes without traffic and takes about a minute to wake. Next step: a paid instance, or open the site a few minutes before a demo.
 6. **Rollback turns Auto-Deploy off.** After a rollback, new commits are not deployed until someone sets "After CI Checks Pass" again. Next step: make it the last step of every rollback.
 7. **The MCP token is a whole session.** `MCP_TOKEN` gives an agent every right of that user for up to 7 days. Next step: separate, revocable tokens with a shorter life and only the rights the tools need.
+8. **A removed member can rejoin an open group.** Removing deletes the membership row, so the student can press Join again at once, the same as after a declined request. Next step: a blocked-users list per group that `joinGroup` checks before inserting.
 
 ## 8. Model feature
 

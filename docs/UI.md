@@ -66,31 +66,35 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 
 The groups page is split into "My groups" (from `GET /api/me/groups`) and "Other groups" (the groups from `GET /api/groups` that are not in My groups). The course filter applies only to Other groups.
 
-- [ ] **A badge on every card in My groups.** Owner, Member or Pending; owner and member cards link to the group page and have no Join button.
-  - how I checked: not checked yet.
-- [ ] **Cancel request on a pending card.** It calls `DELETE /api/groups/:id/membership`, shows that it is working, and shows the server's sentence when it fails.
-  - how I checked: not checked yet.
-- [ ] **A card moves to the right section without a reload.** Join moves it to My groups, Cancel request moves it back to Other groups, and keyboard focus moves with it.
-  - how I checked: not checked yet.
-- [ ] **Each section has its own empty state.** My groups explains how to join or create a group; Other groups says when the chosen course has no other groups.
-  - how I checked: not checked yet.
-- [ ] **The course filter changes only Other groups.** My groups always lists all of the student's groups.
-  - how I checked: not checked yet.
-- [ ] **Responsive at 380, 768 and 1280 pixels wide, and card titles keep their size.** No horizontal scrollbar; the group card titles, now `h3` under the section headings, have the same computed font size as before.
-  - how I checked: not checked yet.
+Checked on the live site on 13 December 2026, in Chrome.
+
+- [x] **A badge on every card in My groups.** Owner, Member or Pending; owner and member cards link to the group page and have no Join button.
+  - how I checked: as the seeded owner, my own groups were in My groups with the Owner badge and no Join button. As the seeded member, joined groups showed Member and a requested private group showed Pending; owner and member cards opened the group page.
+- [x] **Cancel request on a pending card.** It calls `DELETE /api/groups/:id/membership`, shows that it is working, and shows the server's sentence when it fails.
+  - how I checked: as the member with Slow 4G throttling, Cancel request read "Cancelling…" while it ran, and the card went back to Other groups with Ask to join. For the failure, I opened /groups in two tabs, cancelled the same request in the first tab and then in the second; the second card showed "You are not a member of this group."
+- [x] **A card moves to the right section without a reload.** Join moves it to My groups, Cancel request moves it back to Other groups, and keyboard focus moves with it.
+  - how I checked: with only Tab and Enter, I joined an open group as the member: the card moved to My groups as Member, the member count went up by one, and focus landed on the moved card. Cancel request on a private group moved the card back and focus went to its Ask to join button. The page did not reload.
+- [x] **Each section has its own empty state.** My groups explains how to join or create a group; Other groups says when the chosen course has no other groups.
+  - how I checked: a new account showed the My groups empty text. As the member, choosing a course where I was in every group showed the Other groups empty text.
+- [x] **The course filter changes only Other groups.** My groups always lists all of the student's groups.
+  - how I checked: as the member, switching the course filter changed the Other groups list, while My groups kept all of my groups.
+- [x] **Responsive at 380, 768 and 1280 pixels wide, and card titles keep their size.** No horizontal scrollbar; the group card titles, now `h3` under the section headings, have the same computed font size as before.
+  - how I checked: in the DevTools device toolbar at 380, 768 and 1280 px there was no horizontal scrollbar. In Elements, the Computed tab showed `font-size: 20px` (1.25rem) for a card title `h3`, the same as the old `h2`.
 
 ## Change: members on the group page (AC-19, AC-20)
 
 The group page has a Members panel after Join requests. It lists every approved member by e-mail, the owner first with an Owner badge, and a Remove button on everyone else.
 
-- [ ] **Only the owner sees the panel.** As a member, a requester and a stranger the panel is hidden, and `GET /api/groups/:id` in the Network tab shows `members: null` and no e-mail but the owner's.
-  - how I checked: not checked yet.
-- [ ] **Remove asks for a confirmation.** Cancelling changes nothing; confirming removes the member, the list and the member count update without a reload, and the panel says "<e-mail> was removed."
-  - how I checked: not checked yet.
-- [ ] **Remove shows that it is working and shows the server's sentence when it fails.** The button reads "Removing…" while it runs; a refused call shows the API's sentence in the panel.
-  - how I checked: not checked yet.
-- [ ] **Long e-mails wrap at 380 pixels wide.** No horizontal scrollbar, and the Remove button stays next to the address.
-  - how I checked: not checked yet.
+Checked on the live site on 13 December 2026, in Chrome.
+
+- [x] **Only the owner sees the panel.** As a member, a requester and a stranger the panel is hidden, and `GET /api/groups/:id` in the Network tab shows `members: null` and no e-mail but the owner's.
+  - how I checked: as the owner, the Members panel listed me first with the Owner badge and a Remove button on every other member. As the member (`howrangx+member@gmail.com`) on Matrix Mondays the panel was hidden, and the Network tab's response for `/api/groups/3` showed `"members": null`, `"requests": null` and no e-mail but the owner's ([members-null.png](ui/members-null.png)). The requester and stranger cases are covered by the AC-19 tests, which scan the whole answer for e-mail addresses.
+- [x] **Remove asks for a confirmation.** Cancelling changes nothing; confirming removes the member, the list and the member count update without a reload, and the panel says "<e-mail> was removed."
+  - how I checked: as the owner, Cancel in the dialog changed nothing. Confirming removed the member: the list and the member count updated without a reload, and the panel said "<e-mail> was removed." In the member's window, the group's sessions were gone from My sessions.
+- [x] **Remove shows that it is working and shows the server's sentence when it fails.** The button reads "Removing…" while it runs; a refused call shows the API's sentence in the panel.
+  - how I checked: with Slow 4G throttling the button read "Removing…" while it ran. For the failure, I opened the group page in two owner tabs and removed the same member in both; the second tab showed "This student is not a member of this group." in the panel.
+- [x] **Long e-mails wrap at 380 pixels wide.** No horizontal scrollbar, and the Remove button stays next to the address.
+  - how I checked: I signed up as `averyveryverylongname.testaccount@example-university.edu` and joined the owner's group. At 380 px the address wrapped onto three lines with Remove next to it ([members-380.png](ui/members-380.png)). The first check found that the green "is now a member." message in Join requests did not wrap and ran past its box; after the fix (`overflow-wrap: anywhere` on `.message`) it wraps, and `document.documentElement.scrollWidth <= window.innerWidth` printed `true`.
 
 ## Evidence
 
