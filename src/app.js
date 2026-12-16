@@ -98,10 +98,21 @@ function page(file) {
   };
 }
 
+// Sets the security headers: content only from this origin, no framing, no content-type guessing.
+function securityHeaders(req, res, next) {
+  res.set('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'");
+  res.set('X-Content-Type-Options', 'nosniff');
+  next();
+}
+
 // Builds the Express app on a database pool and optional model and Google clients; the cookies are Secure when the public URL is https.
 function createApp({ pool, modelClient = null, googleClient = null, publicBaseUrl = process.env.PUBLIC_BASE_URL }) {
   const secureCookie = typeof publicBaseUrl === 'string' && publicBaseUrl.startsWith('https');
   const app = express();
+  app.disable('x-powered-by');
+
+  // First, so every response carries the headers.
+  app.use(securityHeaders);
 
   // Before the session lookup, so a probe costs one query.
   app.use(healthRoutes({ pool }));
