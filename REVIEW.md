@@ -33,4 +33,23 @@ Neither pass found R1 to R5. Pass B's route table even marked the member list as
 
 ## Replies to the review of my project
 
-Waiting for my partner's review of howrangx/webdev-273223029.
+My partner's review: [RezaTu/webdev-273223032 REVIEW.md](https://github.com/RezaTu/webdev-273223032/blob/main/REVIEW.md), commit 4793984, which reviewed my commit 6dfd3d8. The ids below are theirs, not the ids of my findings above.
+
+| ID | Their verdict | My reply |
+|---|---|---|
+| R1 | confirmed | Accepted, not fixed yet. Already gap 2 in READINESS.md before the review: sign-up does not verify the e-mail, so the "signed in with a password once" guard does not stop pre-registration. Fixing it needs a design choice (e-mail verification, or never linking Google into a password account), so I left it out of tonight's fixes rather than change the AC-2 rule in a hurry. |
+| R2 | confirmed | Accepted, not fixed yet. Already gap 1 in READINESS.md: no rate limit on sign-in and sign-up. |
+| R3 | confirmed | Accepted, not fixed yet. Already gap 8 in READINESS.md and in SPEC.md's Spec vs result: a removed member of an open group can rejoin. A fix needs a blocked-users list per group and a migration. |
+| R4 | confirmed | Fixed. Test b690336 (`test(R4)`, CI red), fix 48cfd28 (`fix(R4)`, CI green): `createPool` now has an `error` listener that logs the message and keeps the process running. It covers the server, the seed script and the MCP server, which all use `createPool`. |
+| R5 | confirmed | Accepted, low. Each notes save calls the model once with no per-user limit. Next step: a cooldown per session or per user on summaries. |
+| R6 | false positive | Agreed. Every signed-in user seeing the owner's e-mail and private group names is the documented design (SPEC.md Data section, AC-19). |
+| R7 | confirmed | Accepted, low. The 409 on sign-up tells a real user why sign-up failed; hiding it would need a confirmation e-mail, and sending e-mail is a non-goal. Kept as a known trade-off. |
+| R8 | confirmed | Fixed. Test e15992b (`test(R8)`, CI red), fix 5e37d65 (`fix(R8)`, CI green): no `X-Powered-By`; every response sends `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'` and `X-Content-Type-Options: nosniff`. |
+| R9 | unsure | Agreed with the description. Sign-out deletes the current session, and the 7-day expiry is checked on every lookup, but there is no "sign out everywhere". The MCP token part is already gap 7 in READINESS.md. Accepted as a missing feature, not fixed. |
+| R10 | false positive | Agreed: `SameSite=Lax` and JSON-only bodies block cross-site writes, as their `text/plain` test showed. |
+| R11 | false positive | Agreed: only the owner can write notes, and the answer is checked before it is saved and shown. |
+| R12 | confirmed | Fixed. Test c58cdcd (`test(R12)`, CI red), fix 6e168fa (`fix(R12)`, CI green): a failed model call now logs one line with the error message, never the notes or the prompt, and still returns null. |
+| R13 | confirmed | Accepted, low. `getGroup` spreads the data-layer row instead of choosing fields. Next step: build the answer field by field in the service, so the service decides which personal data leaves. |
+| R14 | confirmed | Fixed. Test 3e7aabc (`test(R14)`, CI red), fix e03d41e (`fix(R14)`, CI green): the header brand and the group card title links now get `min-height: var(--tap)`, and I measured 44 px for both in Chrome at 380 px. I had wrongly ticked this item in `docs/UI.md`, counting them as inline links. |
+| R15 | confirmed | Accepted, low. No skip link yet. Next step: a "Skip to content" link as the first element on every page. |
+| R16 | confirmed | Accepted, low. The MCP server ends the pool when stdin closes, so calls still running fail. Next step: wait for running calls before `pool.end()`. |

@@ -12,6 +12,8 @@ Checked on 12 December 2026 against the live deployment. Every claim has a "How 
 
 How I checked: `curl -i https://webdev-273223029.onrender.com/health` returned 200 and the JSON above; `node checks/ex4.mjs` passes the live URL, https, `/health` and page title checks. I signed in with the seed account in one private window and with Google in another. I created a group called "Persistence test", ran Manual Deploy, "Deploy latest commit" on Render, reloaded after it went live and the group was still there, then deleted it. For the deploy gate, see the coverage test in section 6.
 
+Confirmed in my partner's review as R2.
+
 ## 2. Environment variables
 
 | Name | Purpose | Where the value comes from | Secret | Set on Render |
@@ -29,6 +31,8 @@ How I checked: `curl -i https://webdev-273223029.onrender.com/health` returned 2
 | `SEED_EMAIL`, `SEED_PASSWORD` | the demo accounts for `npm run seed` | my choice | the password is | no (used once from the codespace) |
 
 How I checked: Claude Code listed every `process.env` read in `src/`, `scripts/` and `mcp-server/`, and I compared that list with `.env.example`, which now has every variable with a harmless placeholder and no real value. `SESSION_SECRET` was removed because no code reads it. Starting with `DATABASE_URL=` empty prints "Missing environment variable: DATABASE_URL" and exits; `docker run --rm study-groups` with no variables names both `DATABASE_URL` and `PUBLIC_BASE_URL`.
+
+Confirmed in my partner's review as R1: they reproduced it with a sign-up followed by a Google sign-in for the same address.
 
 ## 3. What happens when things fail
 
@@ -98,6 +102,8 @@ How I checked: DevTools, Network, "Disable cache", reload, on the live site afte
 - **Speed:** with the model's default thinking a trivial request took 8.3 s; with `thinkingLevel: "low"` it takes about 1.6 s. The client's timeout is 20 s.
 - **When the provider is down, slow or refuses:** a timeout, an error, a 429 rate limit or an invalid answer all end in the same fallback: the notes are saved and the page says "Summary unavailable: the model did not answer, so only the notes are shown." The rest of the page keeps working.
 - How I checked: the token counts are the `usageMetadata` of a `curl` to the Gemini API with a typical notes text and the same thinking setting; the price is from Google's pricing page on 12 December 2026; the timings are from `time curl` on 5 December. For the outage I removed `GEMINI_API_KEY` on Render, redeployed and saved notes ([model-failed.png](docs/ui/model-failed.png)), then put the key back and got a summary again ([model-summary.png](docs/ui/model-summary.png)). The fallback paths are also covered by tests with a fake client.
+
+Confirmed in my partner's review as R3.
 
 ## 9. MCP
 

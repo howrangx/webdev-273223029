@@ -46,7 +46,7 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 - [x] **The page has a correct `<title>` and `lang`.**
   - how I checked: every page has `<html lang="en">` and its own title: "Sign in · Study Groups", "Study groups · Study Groups", "Group · Study Groups", "My sessions · Study Groups", and "Page not found · Study Groups", which I saw in `curl -i https://webdev-273223029.onrender.com/no-such-page`. The Exercise 4 self-check also passes "the page has a real title".
 - [x] **Touch targets are at least 44 pixels.**
-  - how I checked: buttons, inputs, selects and links styled as buttons get `min-height: var(--tap)`, which is 44 px in `tokens.css`. Links inside a sentence, such as a group's name, are inline text and follow the line height, which WCAG allows for inline links.
+  - how I checked: buttons, inputs, selects and links styled as buttons get `min-height: var(--tap)`, 44 px in `tokens.css`. My review partner measured the group card title links at 24 px and the header brand link at 30 px (R14 in their review): I had wrongly counted them as inline links, but each one stands on its own. Since fix(R14) they get `min-height: var(--tap)` too, and on the live site at 380 px the Computed tab shows a height of 44px for a card title link and for the brand link.
 
 ## The model feature
 

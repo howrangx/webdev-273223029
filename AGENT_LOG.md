@@ -120,6 +120,14 @@ One entry per agent session, newest at the bottom. Be honest: what went wrong is
 - Went wrong: nothing.
 - Changed by hand: the Source column marks R1 to R5 as found in this chat, not by the two passes.
 
+## 2026-12-17 · Exercise 5 fixes: R4, R12, R8 and R14 from my partner's review
+- Goal: fix the findings from RezaTu's review of my project that were confirmed and quick to fix before the defence: R4 (a dropped idle connection crashed the server), R12 (model failures left no log), R8 (no security headers, X-Powered-By sent) and R14 (card title and brand links under 44 px).
+- Delegated: Claude Code (Opus 5.5) for R4, R12 and R8, two prompts per finding: first only the failing test with the finding id in its title, then the smallest fix. R14 I made by hand from a test and a CSS rule drafted with Claude.
+- Checkpoints: after each test I ran npm test and saw only the new test fail, for the reason in the finding, before committing test(Rn); then fix(Rn), with npm test and npm run coverage passing. In the Actions tab each test(Rn) commit ran red and each fix(Rn) commit green. After R8 deployed, I clicked through sign-in, a group page and My sessions on the live site with the console open: no Content Security Policy errors. After R14 deployed, I measured 44 px for a card title link and the brand link at 380 px. node checks/ex5.mjs: 16 of 16.
+- Decisions: R1, R2 and R3 were already gaps 2, 1 and 8 in READINESS.md; each needs a design choice (e-mail verification, rate-limit storage, a blocked-users table), so I did not rush them the night before the defence. Low findings are accepted and listed in REVIEW.md with a next step. I agreed with my partner's three false positives.
+- Went wrong: the review showed that my docs/UI.md had ticked the 44 px touch-target item wrongly, because I counted standalone links as inline text. Fixed with R14 and the item rewritten.
+- Changed by hand: the R14 test and CSS rule, the replies in REVIEW.md, the three READINESS.md notes and the docs/UI.md touch-target item.
+
 ## What the agent did that I did not ask for
 - Step 4: added a `makeToken()` helper to `test/helpers/fixtures.js`, because the fixture users cannot sign in; it also makes expired sessions for the tests.
 - Step 4: tested a signed-out session and a made-up `sid` cookie, not only a missing token.
