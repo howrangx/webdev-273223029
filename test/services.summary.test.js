@@ -1,5 +1,6 @@
 const { describe, test } = require('node:test');
 const assert = require('node:assert/strict');
+const { format } = require('node:util');
 const { TAGS, summariseNotes } = require('../src/services/summary');
 
 const NOTES = 'We went through for loops and list comprehensions, then did exercise 4.';
@@ -45,6 +46,17 @@ describe('summary service', () => {
   test('a client that throws, as on a timeout or a 429, gives null', async () => {
     const client = { generate: async () => { throw new Error('The model did not answer in time.'); } };
     assert.equal(await summariseNotes(client, NOTES), null);
+  });
+
+  test('R12: a model failure is logged once with its message and without the notes', async (t) => {
+    const logged = t.mock.method(console, 'error', () => {});
+    const client = { generate: async () => { throw new Error('The model answered with status 429.'); } };
+    assert.equal(await summariseNotes(client, NOTES), null);
+    assert.equal(logged.mock.callCount(), 1);
+    // The whole logged line, with every argument formatted as console.error prints it.
+    const text = format(...logged.mock.calls[0].arguments);
+    assert.ok(text.includes('The model answered with status 429.'));
+    assert.ok(!text.includes(NOTES));
   });
 
   const invalid = [
