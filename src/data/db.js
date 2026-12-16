@@ -16,7 +16,10 @@ function createPool({ connectionString, schema }) {
   }
   // The server applies the option when the connection opens, before any query runs.
   const options = schema ? `-c search_path=${schema}` : undefined;
-  return new Pool({ connectionString, options, connectionTimeoutMillis: CONNECTION_TIMEOUT_MS });
+  const pool = new Pool({ connectionString, options, connectionTimeoutMillis: CONNECTION_TIMEOUT_MS });
+  // Logs a dropped idle connection to stderr; the pool has already removed it, and the process keeps running.
+  pool.on('error', (err) => console.error(`Idle database connection lost: ${err.message}`));
+  return pool;
 }
 
 // Runs fn with one client inside BEGIN/COMMIT; any error rolls everything back and is rethrown.
