@@ -41,7 +41,9 @@ async function summariseNotes(client, notes) {
   let answer;
   try {
     answer = await client.generate(buildPrompt(notes));
-  } catch {
+  } catch (err) {
+    // The log line carries the error message only, never the notes or the prompt.
+    console.error(`The model call failed: ${err.message}`);
     return null;
   }
   return parseAnswer(answer);
