@@ -25,4 +25,11 @@ describe('app.css', () => {
     const rivals = all.filter((rule) => rule !== hidden[0] && /display:[^;]*!important/.test(rule.body));
     assert.deepEqual(rivals.map((rule) => rule.selector), [], 'no other rule sets display with !important');
   });
+    test('R14 the header brand and the group card title links are at least --tap high', () => {
+    const all = rules(fs.readFileSync(CSS_FILE, 'utf8'));
+    for (const selector of ['.brand', '.card h3 a']) {
+      const matching = all.filter((rule) => rule.selector.split(',').map((part) => part.trim()).includes(selector));
+      assert.ok(matching.some((rule) => /min-height:\s*var\(--tap\)/.test(rule.body)), `${selector} has min-height: var(--tap)`);
+    }
+  });
 });
