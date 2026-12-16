@@ -126,4 +126,11 @@ describe('createPool', () => {
     assert.equal(pool.options.connectionTimeoutMillis, 10000);
     await pool.end();
   });
+
+  // pg emits 'error' on the pool when the database drops an idle connection; without a listener, emit throws.
+  test('R4: an idle connection dropped by the database does not throw', async () => {
+    const pool = createPool({ connectionString: 'postgres://x' });
+    assert.doesNotThrow(() => pool.emit('error', new Error('Connection terminated unexpectedly')));
+    await pool.end();
+  });
 });
