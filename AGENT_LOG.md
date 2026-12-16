@@ -99,6 +99,27 @@ One entry per agent session, newest at the bottom. Be honest: what went wrong is
 - Went wrong: at 380 px, the "is now a member." message with a long e-mail ran past its box, because `.message` could not break a word without spaces. The bug was older than this change (it came with approve in slice 2) and the 12 December responsive check missed it, because no seeded e-mail is that long. Fixed with `overflow-wrap: anywhere` on `.message` in its own commit and checked again.
 - Changed by hand: the `.message` fix in `public/css/app.css`; ticked `docs/UI.md` after the browser checks.
 
+## 2026-12-16 · Exercise 5 pass A: Gemini CLI on RezaTu/webdev-273223032
+- Goal: a skeptical security review of my partner's repository at commit 63e7759, run in a codespace on their repo with no secrets.
+- Delegated: reading the code and listing findings numbered A1, A2, ... with file and line, abuse, how to verify, and evidence or suspicion.
+- Checkpoints: the prompt said not to change files; I approved only its 12 file-reading tool calls and no shell commands.
+- Went wrong: the free API quota ran out after 23 requests, before it gave any findings, so the pass produced nothing to triage.
+- Changed by hand: nothing; recorded as a pass with no findings in REVIEW.md.
+
+## 2026-12-16 · Exercise 5 pass B: Copilot Chat (Ask mode) on RezaTu/webdev-273223032
+- Goal: an attacker's walk through every HTTP route and MCP tool, saying who may call each and whether ownership or membership is checked.
+- Delegated: the route and tool table, and findings numbered B1, B2, ...
+- Checkpoints: Ask mode, so it could not change files; I checked its one finding against `src/routes/health.js` and the Dockerfile health check.
+- Went wrong: B1 (public /health) was a false positive, and its table missed two real problems in rows it described correctly: open groups let anyone become a member and read e-mails, and logout only clears the cookie.
+- Changed by hand: triage of B1 as a false positive.
+
+## 2026-12-16 · Exercise 5 cross-check and triage with Claude in chat
+- Goal: a third check of the same commit, and help with triage after both passes missed the ownership and session problems.
+- Delegated: reading the code and running the app with `DATABASE_URL=pglite:memory` to propose findings with file and line.
+- Checkpoints: I re-ran the requests for R1, R2 and R3 on my own local copy and read every cited line for R4 and R5 before marking a finding confirmed.
+- Went wrong: nothing.
+- Changed by hand: the Source column marks R1 to R5 as found in this chat, not by the two passes.
+
 ## What the agent did that I did not ask for
 - Step 4: added a `makeToken()` helper to `test/helpers/fixtures.js`, because the fixture users cannot sign in; it also makes expired sessions for the tests.
 - Step 4: tested a signed-out session and a made-up `sid` cookie, not only a missing token.
