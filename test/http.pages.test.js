@@ -60,6 +60,24 @@ describe('pages over HTTP', { skip: skipDb }, () => {
     assert.match(html, /<a class="button[^"]*" id="google-signin" href="\/api\/auth\/google">Sign in with Google<\/a>/);
   });
 
+  test('R8 GET /login hides X-Powered-By and sends the security headers', async () => {
+    const res = await request(app.base, '/login');
+    assert.equal(res.status, 200);
+    const csp = res.headers.get('content-security-policy') ?? '';
+    // One comparison, so a failure reports every wrong header at once.
+    assert.deepEqual({
+      'x-powered-by': res.headers.get('x-powered-by'),
+      "csp has default-src 'self'": csp.includes("default-src 'self'"),
+      "csp has frame-ancestors 'none'": csp.includes("frame-ancestors 'none'"),
+      'x-content-type-options': res.headers.get('x-content-type-options'),
+    }, {
+      'x-powered-by': null,
+      "csp has default-src 'self'": true,
+      "csp has frame-ancestors 'none'": true,
+      'x-content-type-options': 'nosniff',
+    });
+  });
+
   test('GET /groups with a session serves the groups page with its four states', async () => {
     const signup = await request(app.base, '/api/auth/signup', {
       method: 'POST',
