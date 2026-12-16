@@ -69,6 +69,14 @@ a {
   text-decoration: none;
 }
 
+/* Standalone links, the header brand and the group card titles, are at least --tap high like buttons. */
+.brand,
+.card h3 a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+
 .topnav {
   display: flex;
   gap: var(--space-1);
