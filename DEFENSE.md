@@ -1,47 +1,48 @@
-# Defence notes
-
-<!-- Exercise 5 writes this, before the defence, while the project is fresh.
-     These are your own answers, in your own words. The question bank is on the course
-     site under Resources → The defence. The committee will not ask whether an agent
-     wrote the code; everyone in the room knows it did, and the course required it.
-     It will ask whether the system is yours. -->
+# Defense notes
 
 ## What it does
 
-<!-- Two sentences, then the demo. Who uses it, and for what. -->
+Study Groups is a web app for university students. A student signs in with a password or with Google, finds a study group for a course, joins it at once or asks to join a private one, and sees the upcoming sessions of all their groups on one page. The owner of a group schedules the sessions, approves requests, sees and removes members, and after a session pastes the notes, which Gemini turns into a two-line summary and three tags.
+
+Demo: I sign in as the owner, show "My groups" and "Other groups", open a group, show the members panel, schedule a session and paste notes to get the summary. Then I sign in as a member in a private window, join a group, and show in the Network tab that the member gets `members: null` and no e-mail except the owner's.
 
 ## The three files I will open
 
-<!-- Pick them now, not on the day. One should show a rule being enforced,
-     one should show a boundary between layers, one is yours to choose. -->
-
-1. ``, because
-2. ``, because
-3. ``, because
+1. `src/services/memberships.js`, because this is where the rules are enforced. Every owner-only action (approve, decline, remove) goes through `loadOwnedGroup`, which answers 404 when the group does not exist and 403 when you are not the owner, in that order, so a stranger learns nothing more than "not found". `joinGroup` decides between `approved` and `pending` from the group's privacy, and `removeMember` refuses the owner removing themselves.
+2. `mcp-server/tools.js`, because it shows the boundary between the layers. The MCP tools do not have their own SQL or their own rules. They turn `MCP_TOKEN` into a user with `auth.userForToken`, the same function the web session uses, and then call the same functions in `src/services/` as the HTTP routes. So an agent can do exactly what that user can do in the browser, and nothing more.
+3. `src/services/summary.js`, because it shows how I treat the model. The model's answer is not trusted: it must be JSON with a summary of at most two lines and 300 characters and exactly three different tags from a fixed list. If the call fails, times out or answers something else, the function returns null, the notes are still saved, and the page shows "Summary unavailable". Since the review (R12) a failure is logged with the error message only, never the notes.
 
 ## Decisions I can defend
 
-<!-- One paragraph each: what I chose, what I rejected, and what would change my mind.
-     "The agent chose it" is not an answer. -->
-
-- Stack:
-- Where the rules live:
-- Authentication and authorization:
-- The model, and why that one:
-- What the MCP server exposes, and what it deliberately does not:
-- The database shape:
+- Stack: Node 22 with Express 5 and CommonJS, plain HTML, CSS and JavaScript with no build step, PostgreSQL on Neon, and the app on Render. I chose plain JavaScript because there are only four screens and I wanted to be able to read and explain every line that runs in the browser. I rejected React or Next.js, because a build step and a framework would add a lot that I would have to explain without adding anything the four screens need. I rejected an ORM because I want to see the SQL I run; migrations are plain numbered SQL files. I would change my mind if the UI grew to many interactive screens with shared state.
+- Where the rules live: only in `src/services/`. Routes only read the request, call one service function and send the answer. SQL is only in `src/data/`. The one exception is "one membership per student per group", which is a unique constraint in the database. I rejected checking first and then inserting in the service, because two quick requests could both pass the check; the constraint refuses the second insert even when both arrive at the same moment, and the service turns that into a 409.
+- Authentication and authorization: passwords are stored only as a bcrypt hash, and a wrong e-mail or password gets the same message. A session is a random id stored in the `auth_sessions` table with a 7-day expiry, in an httpOnly, Secure, SameSite=Lax cookie, and signing out deletes that row. I rejected a signed token without a server record, because then signing out does not really end the session; my review of my partner's project found exactly that problem. Google sign-in uses the authorization-code flow on the server with `state` and PKCE, and a returning Google user is matched on Google's id (`sub`), never on the e-mail. Authorization is in the services: owner-only actions answer 403, and only the owner sees the members' e-mails, because anyone can join an open group at once and could otherwise collect every member's address. The weak spot is linking: sign-up does not verify the e-mail, so someone could register another person's address first (gap 2, R1 in my partner's review). I would add e-mail verification before an account can be linked to Google.
+- The model, and why that one: Gemini 4 Hydrogen through the Gemini API, text only. The notes are plain text and the answer is short, so a fast, cheap model on the free tier is enough, and its output is easy to check and easy to fake in tests. The provider is named in one file only, `src/clients/gemini.js`, and the service gets the client as a parameter. Only the text of the notes leaves the app, with no names, e-mails or ids. I rejected sending more context, such as the group name, because the summary does not need it. I would change my mind if the summaries were often wrong, and I would move to a paid key so Google does not use the notes (gap 3).
+- What the MCP server exposes, and what it deliberately does not: six tools for one user, `list_groups`, `my_groups`, `upcoming_sessions`, `join_group`, `schedule_session` and `summarise_notes`, each calling the same service function as its route, so the same rules apply. It deliberately does not expose approving or declining requests, removing members, deleting a group, or anyone's e-mail address. Those actions affect other people or touch personal data, so they stay with a person in the browser. Its weak spot is the token: `MCP_TOKEN` is a whole 7-day session of that user (gap 7).
+- The database shape: `users`, `auth_sessions`, `courses`, `study_groups`, `memberships`, `study_sessions` and `oauth_states`. A join request and a membership are the same row in `memberships` with a status, `pending` or `approved`, and a unique `(user_id, group_id)`. Approving is one update, and declining or leaving deletes the row. I rejected a separate requests table, because then one student could be in both tables for the same group. Some rules are also database constraints: e-mails must be lower case, tags must come from the fixed list, and a summary needs notes. If I fix the rejoin gap (R3), I would add a blocked status or a blocked-users table.
 
 ## How I know it works
 
-<!-- Evidence, not claims. Which tests prove which acceptance criteria, what the
-     coverage numbers are and what they do not tell you, what you checked by hand. -->
+- 241 tests on `node:test`. The database tests run against a real PostgreSQL, in the codespace and in GitHub Actions, and CI must be green before Render deploys.
+- Every acceptance criterion, AC-1 to AC-20, has at least one test with its id in the title, and the traceability table in SPEC.md names them. For example, the AC-19 test reads the whole JSON answer for a member and checks that no e-mail appears except the owner's, and the AC-10 tests use a fake model client that times out, answers 429 or answers nonsense, and check that the notes are still saved.
+- Coverage is 100% of lines, branches and functions in `src/services/`, and 98.46% of lines overall. Coverage only says a line ran, not that the test checked the right thing. It does not cover the CSS or the browser JavaScript in `public/`, and it says nothing about the live site. Three examples: a long e-mail overflowed its message box with every test green; a dropped database connection crashed the server (R4); and my UI checklist had a wrong tick on touch targets (R14).
+- By hand: every item in `docs/UI.md` says how I checked it, on the live site at 380, 768 and 1280 px, with the keyboard only, and in the Network tab, where a member gets `members: null`. After adding the security headers, I checked the console for Content Security Policy errors.
+- The review: my partner confirmed 12 findings on my project. I fixed R4, R8, R12 and R14 test-first, with a `test(Rn)` commit that turned CI red and a `fix(Rn)` commit that turned it green, and I replied to every finding in REVIEW.md.
 
 ## What is wrong with it
 
-<!-- List your gaps before the committee does. Ranked by risk, from READINESS.md. -->
+Ranked by risk, from READINESS.md and my partner's review:
+
+1. No rate limit on sign-in and sign-up, so passwords can be guessed for as long as someone wants, and each try costs a bcrypt hash (R2).
+2. Account pre-registration: sign-up does not verify the e-mail, so a Google sign-in can link into an account someone else created with that address (R1).
+3. The notes go to the free Gemini tier, where Google may use them to improve its products.
+4. Google sign-in works only for the test users on the consent screen.
+5. The free Render instance sleeps after 15 minutes and takes about a minute to wake.
+6. A rollback on Render turns Auto-Deploy off until I set it again.
+7. The MCP token is a whole 7-day session with every right of that user.
+8. A removed member of an open group can join again at once (R3).
+9. Smaller ones from the review: no skip link (R15), no limit on model calls per user (R5), sign-up says when an e-mail already has an account (R7), the service passes the whole data-layer row to the client (R13), and the MCP server drops running calls when its input closes (R16).
 
 ## The thing in this repository I did not write and cannot explain
 
-<!-- Answer this one honestly, in writing, before the defence. Everybody has one.
-     Finding it now means you either learn it or say so plainly on the day, and both
-     of those go better than being shown it by somebody else. -->
+The PKCE part of Google sign-in: `codeChallenge()` in `src/services/googleAuth.js` and the `id_token` checks in `src/clients/google.js`. I know what PKCE is for: the browser only ever sees a hash of a secret verifier, so a stolen authorization code is useless without the verifier, which stays on the server. But I could not write the SHA-256 and base64url step from memory, and I can only partly explain why checking the issuer, audience and expiry of the `id_token` is enough without checking its signature. My answer is that the token comes straight from Google's token endpoint over TLS, not through the browser, so nobody in the middle could have changed it.
